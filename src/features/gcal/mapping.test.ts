@@ -50,4 +50,12 @@ describe('Google-Kalender-Termine', () => {
     expect(desiredHash({ ...t, title: 'B' }, 'cal1', URL)).not.toBe(h);
     expect(desiredHash(t, 'cal2', URL)).not.toBe(h);
   });
+
+  it('Farbe nach Wichtigkeit, erledigt grau', () => {
+    const base = { title: 'X', dueDate: '2026-12-10', tz: 'Europe/Berlin' };
+    expect(taskToEvent(createTask({ ...base, priority: 'high' }), URL)!.colorId).toBe('11');
+    expect(taskToEvent(createTask({ ...base, priority: 'medium' }), URL)!.colorId).toBe('6');
+    expect(taskToEvent(createTask({ ...base, priority: 'low' }), URL)!.colorId).toBe('7');
+    expect(taskToEvent({ ...createTask({ ...base, priority: 'high' }), status: 'done', completedAt: 1 }, URL)!.colorId).toBe('8');
+  });
 });

@@ -73,6 +73,8 @@ export function GcalSection() {
                 geschlossen ist. Übertragen wird nur in eine Richtung (App → Kalender), solange die App geöffnet ist. Der Google-Zugriff gilt jeweils ca. 1 Stunde; danach
                 erscheint oben „Fortsetzen“ – ein Tipp genügt (meist ohne erneute Passworteingabe).
                 <br />
+                Farben nach Wichtigkeit: rot = hoch, orange = mittel, blau = niedrig, grau = erledigt.
+                <br />
                 Tipp: Wenn du doppelte Hinweise bekommst, schalte die App-Benachrichtigungen oder die Benachrichtigungen des Kalenders „Aufgaben“ in Google Kalender
                 aus.
               </p>

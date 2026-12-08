@@ -5,12 +5,20 @@ import { addDays, zonedInstant } from '../../domain/dates';
 import { sortedSubtasks } from '../../domain/tasks';
 import type { Task } from '../../domain/types';
 
+/**
+ * Farben nach Wichtigkeit (feste IDs der Google-Kalender-Farbpalette):
+ * 11 Tomate (rot) · 6 Mandarine (orange) · 7 Pfau (blau) · 8 Graphit (grau, erledigt)
+ */
+export const EVENT_COLOR = { high: '11', medium: '6', low: '7', done: '8' } as const;
+
 export interface GcalEvent {
   summary: string;
   description: string;
   start: { date?: string; dateTime?: string; timeZone?: string };
   end: { date?: string; dateTime?: string; timeZone?: string };
   reminders: { useDefault: false; overrides: { method: 'popup'; minutes: number }[] };
+  /** Google-Kalender-Farbe (1–11) */
+  colorId: string;
   transparency: 'transparent';
   status: 'confirmed';
   source?: { title: string; url: string };
@@ -83,6 +91,7 @@ export function taskToEvent(t: Task, appUrl: string): GcalEvent | null {
     start,
     end,
     reminders: { useDefault: false, overrides },
+    colorId: t.status === 'done' ? EVENT_COLOR.done : EVENT_COLOR[t.priority],
     transparency: 'transparent',
     status: 'confirmed',
     source: { title: 'Aufgaben-App', url: appUrl },

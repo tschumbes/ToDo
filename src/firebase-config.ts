@@ -21,4 +21,4 @@ export const firebaseConfig = {
  * Zu finden in Firebase → Authentication → Anmeldemethode → Google → „Web SDK-Konfiguration“ → Web-Client-ID.
  * Leer = Kalender-Abgleich ist nicht eingerichtet.
  */
-export const googleClientId = '';
+export const googleClientId = '245233324213-5omllrf4vunmumt7hd7a5o8bcaqo8fil.apps.googleusercontent.com';

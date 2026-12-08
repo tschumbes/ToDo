@@ -1,6 +1,6 @@
 # Installation & Nutzung
 
-Adresse der App: **<https://tschumbes.github.io/todo/>**
+Adresse der App: **<https://tschumbes.github.io/ToDo/>**
 
 ## Android (Smartphone/Tablet)
 

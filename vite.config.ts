@@ -7,8 +7,8 @@ import { readFileSync } from 'node:fs';
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
 
-// Pfad, unter dem die App auf GitHub Pages liegt: https://tschumbes.github.io/todo/
-const base = process.env.BASE_PATH ?? '/todo/';
+// Pfad, unter dem die App auf GitHub Pages liegt: https://tschumbes.github.io/ToDo/
+const base = process.env.BASE_PATH ?? '/ToDo/';
 
 export default defineConfig({
   base,

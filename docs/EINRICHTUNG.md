@@ -45,10 +45,10 @@ Es wird **keine Kreditkarte** benötigt, und es können **keine Kosten** entsteh
 
 ## 5. GitHub Pages einschalten
 
-1. Repository `tschumbes/todo` auf GitHub öffnen → **Settings → Pages**.
+1. Repository `tschumbes/ToDo` auf GitHub öffnen → **Settings → Pages**.
 2. Unter **„Build and deployment“ → „Source“** die Option **„GitHub Actions“** wählen.
 3. Ab jetzt wird die App bei jeder Änderung auf dem Branch `main` automatisch gebaut und unter
-   **<https://tschumbes.github.io/todo/>** veröffentlicht (Reiter „Actions“ zeigt den Fortschritt, ca. 1–2 Minuten).
+   **<https://tschumbes.github.io/ToDo/>** veröffentlicht (Reiter „Actions“ zeigt den Fortschritt, ca. 1–2 Minuten).
 
 ## 6. Optional: API-Schlüssel auf deine Domain beschränken
 

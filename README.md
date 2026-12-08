@@ -3,7 +3,7 @@
 Moderne, offlinefähige To-do-App (PWA) für Android und PC mit Google-Anmeldung und Echtzeit-Synchronisierung –
 **dauerhaft kostenlos** (Firebase Spark + GitHub Pages, keine Kreditkarte, keine Abos).
 
-**App:** <https://tschumbes.github.io/todo/>
+**App:** <https://tschumbes.github.io/ToDo/>
 
 ## Funktionen
 

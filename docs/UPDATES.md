@@ -15,7 +15,7 @@ Deine Daten sind von Updates nicht betroffen – sie liegen in Firestore bzw. im
 ```bash
 npm install
 npm run emulators      # Terminal 1: lokale Firebase-Emulatoren (Anmeldung + Datenbank, kostenlos, offline)
-npm run dev:emu        # Terminal 2: App gegen die Emulatoren → http://localhost:5173/todo/
+npm run dev:emu        # Terminal 2: App gegen die Emulatoren → http://localhost:5173/ToDo/
 npm test               # Logik-Tests (Wiederholungen, Zeitzonen, Erinnerungen, Suche)
 npm run build          # Produktions-Build in dist/
 ```

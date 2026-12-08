@@ -1,3 +1,4 @@
+import { GcalResumeBanner } from '../features/gcal/GcalSettings';
 import { CalendarDays, ChartColumn, LayoutDashboard, ListTodo, Plus, Settings } from 'lucide-react';
 import { useEffect, type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
@@ -132,7 +133,10 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      <main className="min-w-0 flex-1 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-10">{children}</main>
+      <main className="min-w-0 flex-1 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-10">
+          <GcalResumeBanner />
+          {children}
+        </main>
 
       {/* Plus-Button (Handy) – rechts unten, gut mit dem Daumen erreichbar */}
       <button

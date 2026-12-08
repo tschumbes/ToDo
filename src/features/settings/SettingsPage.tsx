@@ -11,6 +11,7 @@ import { usePref } from '../../lib/prefs';
 import { CATEGORY_ICONS, CategoryIcon, catStyle, COLOR_LABELS } from '../../ui/icons';
 import { Button, Card, ConfirmDialog, IconButton, inputClass, Segmented, Sheet, Toggle } from '../../ui/primitives';
 import { useToast } from '../../ui/toast';
+import { GcalSection } from '../gcal/GcalSettings';
 import { notificationsSupported, showTaskNotification } from '../reminders/useReminders';
 
 export function SettingsPage() {
@@ -22,18 +23,19 @@ export function SettingsPage() {
         <SyncSection />
         <AppearanceSection />
         <NotificationSection />
+        <GcalSection />
         <CategorySection />
         <TrashSection />
         <InstallSection />
         <p className="pb-4 text-center text-xs text-faint">
-          Version {__APP_VERSION__} · Läuft vollständig mit kostenlosen Diensten (Firebase Spark, GitHub Pages).
+          Version {__APP_VERSION__} · Läuft vollständig mit kostenlosen Diensten (Firebase Spark, GitHub Pages, Google Calendar API).
         </p>
       </div>
     </div>
   );
 }
 
-function Section({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
+export function Section({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
   return (
     <Card className="p-4 md:p-5">
       <h2 className="mb-4 flex items-center gap-2 font-semibold">
@@ -45,7 +47,7 @@ function Section({ icon, title, children }: { icon: ReactNode; title: string; ch
   );
 }
 
-function SettingRow({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
+export function SettingRow({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 py-2">
       <div className="min-w-0 flex-1">

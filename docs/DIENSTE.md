@@ -6,6 +6,7 @@
 |---|---|---|---|---|---|
 | **Firebase Authentication** (Spark) | Google-Anmeldung | Spark – dauerhaft kostenlos | Google-Anmeldung ohne praktisches Limit für Privatnutzung (nur SMS-Login wäre kostenpflichtig – nicht verwendet) | Nein | **Keins** |
 | **Cloud Firestore** (Spark) | Speicherung & Echtzeit-Synchronisierung | Spark – dauerhaft kostenlos | 1 GiB Speicher · 50.000 Lesevorgänge/Tag · 20.000 Schreibvorgänge/Tag · 20.000 Löschvorgänge/Tag · 10 GiB Datenübertragung/Monat | Nein | **Keins.** Im Spark-Tarif wird bei Erreichen eines Limits bis zum Tageswechsel (Pazifikzeit, ca. 9 Uhr MEZ) gesperrt, nicht abgerechnet. Die App zeigt dann „Tageslimit erreicht“ und arbeitet lokal weiter. |
+| **Google Calendar API** (optional) | Aufgaben als Termine im Kalender „Aufgaben“ | Kostenlos (keine Abrechnung für diese API) | 1.000.000 Anfragen/Tag pro Projekt, Rate-Limits pro Minute; Berechtigung nur `calendar.app.created` (nur der eigene App-Kalender) | Nein | **Keins.** Bei Überschreitung lehnt Google kurzzeitig ab, die App versucht es nach 5 Minuten erneut. |
 | **GitHub Pages** | Auslieferung der App (Hosting) | Kostenlos für öffentliche Repositories | 1 GB Website-Größe · ca. 100 GB Übertragung/Monat (weiches Limit) | Nein | **Keins** (bei privatem Repo wäre Pages kostenpflichtig – deshalb ist `tschumbes/todo` öffentlich; es enthält keine persönlichen Daten) |
 | **GitHub Actions** | Automatisches Bauen & Veröffentlichen | Kostenlos für öffentliche Repositories | keine Minutenbegrenzung für öffentliche Repos | Nein | **Keins** |
 

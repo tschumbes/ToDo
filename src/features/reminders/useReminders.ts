@@ -56,7 +56,7 @@ export async function showTaskNotification(task: Pick<Task, 'id' | 'title' | 'no
     body: text || 'Erinnerung',
     tag: `task-${task.id}`,
     icon: `${import.meta.env.BASE_URL}icon-192.png`,
-    badge: `${import.meta.env.BASE_URL}icon-192.png`,
+    badge: `${import.meta.env.BASE_URL}badge-96.png`,
     data: { taskId: task.id },
     requireInteraction: false,
   };

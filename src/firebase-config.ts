@@ -15,3 +15,10 @@ export const firebaseConfig = {
   messagingSenderId: '245233324213',
   appId: '1:245233324213:web:76b7e9159c6f52754daefc',
 };
+
+/**
+ * OAuth-Client-ID (Web) für den Google-Kalender-Abgleich – ebenfalls kein Geheimnis.
+ * Zu finden in Firebase → Authentication → Anmeldemethode → Google → „Web SDK-Konfiguration“ → Web-Client-ID.
+ * Leer = Kalender-Abgleich ist nicht eingerichtet.
+ */
+export const googleClientId = '';

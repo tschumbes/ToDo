@@ -31,6 +31,7 @@ export function normalizeTask(id: string, d: Record<string, any>): Task {
     createdAt: typeof d.createdAt === 'number' ? d.createdAt : 0,
     updatedAt: typeof d.updatedAt === 'number' ? d.updatedAt : 0,
     deletedAt: typeof d.deletedAt === 'number' ? d.deletedAt : null,
+    gcalHash: typeof d.gcalHash === 'string' ? d.gcalHash : null,
   };
 }
 

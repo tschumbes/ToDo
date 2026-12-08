@@ -56,6 +56,8 @@ export interface Task {
   updatedAt: number;
   /** Papierkorb: gesetzt = gelöscht (wird nach 30 Tagen endgültig entfernt) */
   deletedAt: number | null;
+  /** Prüfsumme des zuletzt in Google Kalender übertragenen Stands (verhindert unnötige Übertragungen) */
+  gcalHash?: string | null;
 }
 
 export interface Category {
@@ -79,6 +81,10 @@ export interface UserSettings {
   /** Standard-Erinnerung für neue Aufgaben mit Datum */
   defaultReminder: 'none' | 'dayOf' | 'dayBefore';
   seeded: boolean;
+  /** Aufgaben in Google Kalender eintragen */
+  gcalEnabled: boolean;
+  /** ID des von der App angelegten Kalenders „Aufgaben“ */
+  gcalCalendarId: string | null;
 }
 
 export const DEFAULT_SETTINGS: UserSettings = {
@@ -86,4 +92,6 @@ export const DEFAULT_SETTINGS: UserSettings = {
   defaultReminderTime: '09:00',
   defaultReminder: 'none',
   seeded: false,
+  gcalEnabled: false,
+  gcalCalendarId: null,
 };

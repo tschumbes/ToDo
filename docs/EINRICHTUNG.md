@@ -62,6 +62,26 @@ Zusätzlicher Schutz vor Missbrauch des (öffentlichen) Schlüssels durch fremde
    - `http://localhost/*` (nur falls du lokal entwickelst)
 4. Speichern. Wirksam nach wenigen Minuten. Funktioniert danach die Anmeldung nicht, Einschränkung wieder entfernen.
 
+## 7. Optional: Google Kalender verbinden
+
+Damit erscheinen Aufgaben mit Datum als Termine in einem eigenen Kalender „Aufgaben“, und Google Kalender erinnert dich auch bei geschlossener App.
+Kostenlos, kein Blaze-Tarif, keine Kreditkarte.
+
+1. **Calendar API aktivieren:** <https://console.cloud.google.com/apis/library/calendar-json.googleapis.com?project=todo-app-f3673> → **Aktivieren**.
+2. **Client-ID kopieren:** Firebase-Konsole → **Authentication → Anmeldemethode → Google** (Stift) → **Web SDK-Konfiguration** → **Web-Client-ID**
+   (endet auf `.apps.googleusercontent.com`). Diese ID ist öffentlich und kein Geheimnis. Sie wird in `src/firebase-config.ts` bei `googleClientId` eingetragen.
+3. **Adresse der App freigeben:** <https://console.cloud.google.com/apis/credentials?project=todo-app-f3673> → unter „OAuth 2.0-Client-IDs“
+   **„Web client (auto created by Google Service)“** öffnen → **Autorisierte JavaScript-Quellen → URI hinzufügen:** `https://tschumbes.github.io` → Speichern.
+4. **Zustimmungsbildschirm:** Die App fragt nur die Berechtigung „eigene, von der App angelegte Kalender verwalten“ an. Solange die App nicht von Google
+   geprüft ist, zeigt Google beim ersten Verbinden „Google hat diese App nicht überprüft“ → **Erweitert → Weiter zu …**. Das ist bei privaten Apps normal.
+   Steht der Zustimmungsbildschirm auf „Testen“, trage dein Google-Konto unter **Google Auth Platform → Zielgruppe → Testnutzer** ein.
+5. **Firestore-Regeln neu veröffentlichen:** Inhalt der Datei `firestore.rules` erneut in Firebase → Firestore → Regeln einfügen → **Veröffentlichen**
+   (neue Felder für den Kalender-Abgleich).
+6. In der App: **Einstellungen → Google Kalender** einschalten und auf jedem Gerät, das übertragen soll, einmal **„Mit Google verbinden“**.
+
+So funktioniert es: Übertragen wird nur in eine Richtung (App → Kalender), solange die App geöffnet ist. Der Google-Zugriff gilt jeweils ca. 1 Stunde,
+danach erscheint oben „Fortsetzen“. Änderungen im Kalender selbst werden nicht in die App zurückgeholt.
+
 ---
 
 ## Fertig – Synchronisierung einrichten

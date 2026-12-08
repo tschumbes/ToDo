@@ -20,7 +20,7 @@ service cloud.firestore {
     function validTask(d) {
       return d.keys().hasOnly(['id', 'title', 'notes', 'dueDate', 'dueTime', 'tz', 'priority', 'categoryId',
                                'reminder', 'reminderAt', 'reminderSentAt', 'recurrence', 'seriesId', 'subtasks',
-                               'status', 'completedAt', 'createdAt', 'updatedAt', 'deletedAt'])
+                               'status', 'completedAt', 'createdAt', 'updatedAt', 'deletedAt', 'gcalHash'])
         && d.title is string && d.title.size() > 0 && d.title.size() <= 300
         && optString(d, 'notes', 5000)
         && optString(d, 'dueDate', 10)
@@ -34,7 +34,8 @@ service cloud.firestore {
         && (!('reminder' in d) || d.reminder is map)
         && (!('recurrence' in d) || d.recurrence == null || d.recurrence is map)
         && optNumber(d, 'reminderAt') && optNumber(d, 'reminderSentAt') && optNumber(d, 'completedAt')
-        && optNumber(d, 'deletedAt') && d.createdAt is number && d.updatedAt is number;
+        && optNumber(d, 'deletedAt') && optString(d, 'gcalHash', 100)
+        && d.createdAt is number && d.updatedAt is number;
     }
 
     function validCategory(d) {
@@ -46,7 +47,9 @@ service cloud.firestore {
     }
 
     function validSettings(d) {
-      return d.keys().hasOnly(['theme', 'defaultReminderTime', 'defaultReminder', 'seeded'])
+      return d.keys().hasOnly(['theme', 'defaultReminderTime', 'defaultReminder', 'seeded', 'gcalEnabled', 'gcalCalendarId'])
+        && optString(d, 'gcalCalendarId', 300)
+        && (!('gcalEnabled' in d) || d.gcalEnabled is bool)
         && (!('theme' in d) || d.theme in ['system', 'light', 'dark'])
         && (!('defaultReminder' in d) || d.defaultReminder in ['none', 'dayOf', 'dayBefore'])
         && (!('defaultReminderTime' in d) || (d.defaultReminderTime is string && d.defaultReminderTime.size() == 5));

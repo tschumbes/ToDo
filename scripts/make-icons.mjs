@@ -30,3 +30,21 @@ await render('icon-maskable-512.png', 512, { maskable: true });
 await render('apple-touch-icon.png', 180, { maskable: true });
 await browser.close();
 console.log('Icons erzeugt.');
+
+// Benachrichtigungs-Symbol für Android: einfarbig weiß auf transparentem Hintergrund
+// (Android färbt es selbst ein – farbige Bilder erscheinen sonst als weißes Viereck).
+{
+  const b = await chromium.launch();
+  const p = await b.newPage();
+  await p.setViewportSize({ width: 96, height: 96 });
+  await p.setContent(`<html><body style="margin:0;background:transparent">
+    <svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
+      <rect x="14" y="22" width="44" height="9" rx="4.5" fill="#fff"/>
+      <rect x="14" y="43.5" width="32" height="9" rx="4.5" fill="#fff"/>
+      <rect x="14" y="65" width="18" height="9" rx="4.5" fill="#fff"/>
+      <path d="M44 66l12 12 26-30" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg></body></html>`);
+  writeFileSync(new URL('../public/badge-96.png', import.meta.url), await p.screenshot({ omitBackground: true }));
+  await b.close();
+  console.log('Benachrichtigungs-Symbol erzeugt.');
+}

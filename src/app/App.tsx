@@ -6,6 +6,7 @@ import { DataProvider } from '../data/store';
 import { CalendarPage } from '../features/calendar/CalendarPage';
 import { Dashboard } from '../features/dashboard/Dashboard';
 import { EditorProvider } from '../features/editor/TaskEditor';
+import { GcalProvider } from '../features/gcal/GcalSync';
 import { SettingsPage } from '../features/settings/SettingsPage';
 import { CompletionProvider } from '../features/tasks/completion';
 import { TasksPage } from '../features/tasks/TasksPage';
@@ -44,6 +45,7 @@ function Gate() {
   if (state.status === 'signedOut') return <LoginScreen />;
   return (
     <DataProvider key={state.user.uid} uid={state.user.uid}>
+      <GcalProvider>
       <HashRouter>
         <CompletionProvider>
           <EditorProvider>
@@ -60,6 +62,7 @@ function Gate() {
           </EditorProvider>
         </CompletionProvider>
       </HashRouter>
+      </GcalProvider>
     </DataProvider>
   );
 }

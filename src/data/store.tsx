@@ -56,6 +56,8 @@ interface DataApi {
   deleteCategory(id: string): void;
   updateSettings(patch: Partial<UserSettings>): void;
   markReminderSent(id: string, at: number): void;
+  /** Stand des Google-Kalender-Abgleichs vermerken (ändert updatedAt nicht) */
+  setGcalHash(id: string, hash: string | null): Promise<void>;
   /** Erinnerung atomar für dieses Gerät beanspruchen → nur ein Gerät zeigt sie an */
   claimReminder(id: string, reminderAt: number): Promise<boolean>;
 }
@@ -346,6 +348,11 @@ export function DataProvider({ uid, children }: { uid: string; children: ReactNo
       },
       updateSettings(patch) {
         handleWrite(setDoc(settingsRef, patch, { merge: true }));
+      },
+      setGcalHash(id, hash) {
+        const p = updateDoc(taskRef(id), { gcalHash: hash });
+        handleWrite(p);
+        return navigator.onLine ? p.catch(() => {}) : Promise.resolve();
       },
       markReminderSent(id, at) {
         handleWrite(updateDoc(taskRef(id), { reminderSentAt: at }));

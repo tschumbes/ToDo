@@ -1,0 +1,211 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ---------- Design-Tokens ---------- */
+:root {
+  --bg: #f6f7fb;
+  --surface: #ffffff;
+  --surface-2: #f1f2f7;
+  --surface-3: #e8e9f1;
+  --border: #e3e5ee;
+  --text: #1b1d29;
+  --muted: #6b6f82;
+  --faint: #9a9db0;
+  --accent: #5b5bd6;
+  --accent-hover: #4d4dc4;
+  --accent-soft: #ececfd;
+  --accent-text: #4343b5;
+  --danger: #d9485f;
+  --danger-soft: #fdecef;
+  --warn: #c98512;
+  --warn-soft: #fdf3e1;
+  --success: #2f9e6e;
+  --success-soft: #e5f6ee;
+  --shadow: 0 1px 2px rgb(20 22 40 / 0.04), 0 4px 16px rgb(20 22 40 / 0.05);
+  --shadow-lg: 0 10px 40px rgb(20 22 40 / 0.14);
+
+  --prio-high: #e0566e;
+  --prio-medium: #e0a030;
+  --prio-low: #8b95ad;
+
+  --cat-violet: #7a5ae0; --cat-violet-soft: #f0ebfd;
+  --cat-teal: #13998a; --cat-teal-soft: #e2f5f2;
+  --cat-blue: #2f7fe0; --cat-blue-soft: #e5f0fd;
+  --cat-orange: #e2702a; --cat-orange-soft: #fdeee3;
+  --cat-green: #2e9b5c; --cat-green-soft: #e4f5ea;
+  --cat-pink: #d6477f; --cat-pink-soft: #fce8f0;
+  --cat-slate: #66708a; --cat-slate-soft: #eceef3;
+  --cat-amber: #c58a0f; --cat-amber-soft: #fbf2dc;
+  --cat-red: #d64545; --cat-red-soft: #fce9e9;
+  --cat-cyan: #0f93b8; --cat-cyan-soft: #e0f3f8;
+  --cat-lime: #6a9a1c; --cat-lime-soft: #eef5df;
+  --cat-indigo: #4f55d8; --cat-indigo-soft: #ebecfc;
+
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #0e1016;
+  --surface: #161922;
+  --surface-2: #1d212c;
+  --surface-3: #262b38;
+  --border: #272b37;
+  --text: #eceef5;
+  --muted: #9aa0b4;
+  --faint: #6c7186;
+  --accent: #7b7bf0;
+  --accent-hover: #8d8df5;
+  --accent-soft: #23243f;
+  --accent-text: #a9a9ff;
+  --danger: #f06a80;
+  --danger-soft: #3a1c24;
+  --warn: #f0b04a;
+  --warn-soft: #3a2c15;
+  --success: #4cc08b;
+  --success-soft: #16301f;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-lg: 0 10px 40px rgb(0 0 0 / 0.5);
+
+  --prio-high: #f06a80;
+  --prio-medium: #f0b04a;
+  --prio-low: #7d86a0;
+
+  --cat-violet: #a68cf5; --cat-violet-soft: #2a2342;
+  --cat-teal: #3cc7b5; --cat-teal-soft: #15302d;
+  --cat-blue: #6aa8f5; --cat-blue-soft: #182a42;
+  --cat-orange: #f39a5c; --cat-orange-soft: #3a2518;
+  --cat-green: #5cc68a; --cat-green-soft: #18301f;
+  --cat-pink: #ef7aa8; --cat-pink-soft: #3a1c2a;
+  --cat-slate: #98a1b8; --cat-slate-soft: #252a36;
+  --cat-amber: #ecbb4f; --cat-amber-soft: #352a12;
+  --cat-red: #f07777; --cat-red-soft: #3a1c1c;
+  --cat-cyan: #4cc3e3; --cat-cyan-soft: #132e38;
+  --cat-lime: #a3d455; --cat-lime-soft: #25301a;
+  --cat-indigo: #8a8ff5; --cat-indigo-soft: #222440;
+
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-line: var(--border);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-text: var(--accent-text);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --shadow-card: var(--shadow);
+  --shadow-pop: var(--shadow-lg);
+  --radius-card: 1rem;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-feature-settings: 'cv11', 'ss01';
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+button,
+[role='button'],
+label {
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+input[type='date']::-webkit-calendar-picker-indicator,
+input[type='time']::-webkit-calendar-picker-indicator {
+  opacity: 0.55;
+  cursor: pointer;
+}
+.dark input[type='date']::-webkit-calendar-picker-indicator,
+.dark input[type='time']::-webkit-calendar-picker-indicator {
+  filter: invert(1);
+}
+
+.scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--surface-3) transparent;
+}
+
+@utility safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* ---------- Animationen (dezent, respektiert „Bewegung reduzieren“) ---------- */
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes slide-up {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes check-pop {
+  0% { transform: scale(0.6); }
+  60% { transform: scale(1.15); }
+  100% { transform: scale(1); }
+}
+@keyframes item-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+.anim-fade { animation: fade-in 180ms ease-out; }
+.anim-sheet { animation: slide-up 260ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.anim-pop { animation: pop-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.anim-check { animation: check-pop 280ms ease-out; }
+.anim-item { animation: item-in 220ms ease-out; }
+
+.strike {
+  background-image: linear-gradient(currentColor, currentColor);
+  background-repeat: no-repeat;
+  background-position: 0 55%;
+  background-size: 0 1.5px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  transition: background-size 300ms ease, color 200ms ease;
+}
+.strike.on {
+  background-size: 100% 1.5px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+}

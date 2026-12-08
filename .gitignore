@@ -1,0 +1,12 @@
+node_modules
+dist
+*.log
+.firebase
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+test-results
+playwright-report
+.env.local
+service-account*.json
+dist-emu

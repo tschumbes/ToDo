@@ -234,6 +234,12 @@ export function parseCell(text: string): { day: ShiftDay | null; issues: string[
 /** Reste von Tabellenlinien/Rauschen: unsicher gelesene Zeichenfolgen ohne echten Inhalt */
 const isJunk = (w: OcrWord) => w.conf < 60 && /^[oO0'‚`´"“„.,:;_~—–|-]{1,4}$/.test(w.text.trim());
 
+/**
+ * Reste von Trennlinien: Tesseract liest dünne Linien gern als flache Pseudo-Wörter („De“, „AA“, „1“).
+ * Echte Schrift ist ungefähr so hoch wie der Name; Bindestriche sind naturgemäß flach und bleiben erhalten.
+ */
+const isLineResidue = (w: OcrWord, textH: number) => h(w) < textH * 0.5 && !/^[-–—~]$/.test(w.text.trim());
+
 const isNameWord = (w: OcrWord) => /^[A-ZÄÖÜ][A-ZÄÖÜß-]{2,}$/.test(w.text.replace(/[,.]$/, ''));
 
 export function parseSchedule(words: OcrWord[], person: PersonQuery, today = todayISO()): ParseResult {
@@ -292,7 +298,7 @@ export function parseSchedule(words: OcrWord[], person: PersonQuery, today = tod
       const left = i === 0 ? col.center - (cols![1].center - col.center) / 2 : (cols![i - 1].center + col.center) / 2;
       const right = i === 6 ? col.center + (col.center - cols![5].center) / 2 : (col.center + cols![i + 1].center) / 2;
       const cell = clean
-        .filter((w) => cx(w) > left && cx(w) < right && cy(w) > top && cy(w) < bottom && !/^[|[\]{}_]+$/.test(w.text.trim()) && !isJunk(w))
+        .filter((w) => cx(w) > left && cx(w) < right && cy(w) > top && cy(w) < bottom && !/^[|[\]{}_]+$/.test(w.text.trim()) && !isJunk(w) && !isLineResidue(w, nameH))
         .sort((a, b) => (Math.abs(cy(a) - cy(b)) < nameH * 0.6 ? a.x0 - b.x0 : a.y0 - b.y0));
       const raw = cell.map((w) => w.text).join(' ');
       const parsed = parseCell(raw);

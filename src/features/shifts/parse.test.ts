@@ -38,6 +38,17 @@ describe('Dienstplan-Erkennung', () => {
     expect(merged.matches[0].days[6].issues.join()).toMatch(/Nur in einem von zwei/);
   });
 
+  it('Reste der Trennlinie unter der Zeile („De“, „AA“, „1“) werden ignoriert', () => {
+    const name = A.find((w) => w.text === 'BERGER')!;
+    const row = A.filter((w) => /\d\d:\d\d|R\.T/.test(w.text) && Math.abs(w.y0 - name.y0) < 20);
+    // flache Pseudo-Wörter auf Höhe der Linie, wie sie Tesseract bei echten Screenshots liefert
+    const y = name.y1 + (name.y1 - name.y0) * 2;
+    const residue: OcrWord[] = row.map((w, i) => ({ text: ['De', 'A', 'AA', '1', 'H'][i % 5], conf: 30, x0: w.x0, x1: w.x1, y0: y, y1: y + 2 }));
+    const r = parseSchedule([...A, ...residue], ME, TODAY);
+    expect(summary(r)).toEqual(['14:30-23:00', '14:30-23:00', 'frei', 'frei', '14:30-23:00', '14:30-23:00', '14:30-23:00']);
+    expect(r.matches[0].days.flatMap((d) => d.issues)).toEqual([]);
+  });
+
   it('beide Leseversuche zusammengeführt → keine Rückfragen bei klarem Plan', () => {
     const m = mergeResults(parseSchedule(A, ME, TODAY), parseSchedule(B, ME, TODAY));
     expect(m.matches[0].days.flatMap((d) => d.issues)).toEqual([]);

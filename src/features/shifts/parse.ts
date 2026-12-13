@@ -190,35 +190,80 @@ function findColumns(words: OcrWord[], today: string, issues: string[]): Column[
 
 // ---------- Zelleninhalt ----------
 
+export const EMPTY_CELL = 'Feld ist leer – bitte bestätigen, dass an diesem Tag nichts eingetragen ist.';
+
+/**
+ * Kürzel für freie Tage im Dienstplan. Lange Kürzel dürfen um einen Buchstaben falsch gelesen sein,
+ * kurze (U.T., ZA) müssen als eigenes Wort genau stimmen.
+ * Die Stunden unter „EZ FT Tg“ (z. B. „08:00“) sind nur eine Gutschrift.
+ */
+const OFF_CODES: { code: string; label: string; short?: boolean }[] = [
+  { code: 'wort', label: 'Wo.R.T.' },
+  { code: 'ezfttg', label: 'Ersatz-Feiertag' },
+  { code: 'erztg', label: 'Ersatzruhetag' },
+  { code: 'ut', label: 'Urlaub', short: true },
+  { code: 'za', label: 'Zeitausgleich', short: true },
+];
+export const OFF_LABELS = new Set(OFF_CODES.map((c) => c.label));
+
+function findCode(text: string): { label: string; rest: string } | null {
+  const noTimes = text.replace(/\d{1,2}\s*[:.]\s*\d{2}/g, ' ').toLowerCase().replace(/[0o](?=[a-z.]*r)/g, 'o');
+  const letters = noTimes.replace(/[^a-z]/g, '');
+  for (const c of OFF_CODES) {
+    if (c.short) {
+      const tokens = noTimes.split(/\s+/).map((x) => x.replace(/[^a-z]/g, ''));
+      const i = tokens.indexOf(c.code);
+      if (i >= 0) return { label: c.label, rest: tokens.filter((_, j) => j !== i).join('') };
+      continue;
+    }
+    for (let i = 0; i + c.code.length - 1 <= letters.length; i++) {
+      for (const len of [c.code.length, c.code.length - 1, c.code.length + 1]) {
+        const part = letters.slice(i, i + len);
+        if (part[0] === c.code[0] && levenshtein(part, c.code) <= 1) return { label: c.label, rest: letters.slice(0, i) + letters.slice(i + len) };
+      }
+    }
+  }
+  return null;
+}
+
 export function parseCell(text: string): { day: ShiftDay | null; issues: string[] } {
   const raw = text.replace(/[|[\]{}]/g, ' ').replace(/\s+/g, ' ').trim();
-  if (!raw) return { day: null, issues: ['Kein Eintrag erkannt.'] };
+  if (!raw) return { day: null, issues: [EMPTY_CELL] };
   // häufige Verwechslungen in Uhrzeiten
   const t = raw.replace(/(?<=\d)[oO]|[oO](?=\d)/g, '0').replace(/(?<=\d)[lI]|[lI](?=\d)/g, '1').replace(/;/g, ':');
   const times = [...t.matchAll(/(\d{1,2})\s*[:.,]\s*(\d{2})\s*[-–—~]+\s*(\d{1,2})\s*[:.,]\s*(\d{2})/g)];
   if (times.length > 1) return { day: null, issues: [`Mehrere Zeiten in einem Feld („${raw}“) – bitte eintragen.`] };
   if (times.length === 1) {
-    const [, h1, m1, h2, m2] = times[0].map(Number) as unknown as number[];
+    let [, h1, m1, h2, m2] = times[0].map(Number) as unknown as number[];
+    const issues: string[] = [];
+    // „1“ wird in fetter Schrift oft als „4“ gelesen (43:00 statt 13:00): als Vorschlag übernehmen, aber prüfen lassen
+    const fix = (hh: number) => (hh >= 40 && hh <= 49 ? hh - 30 : hh);
+    if ((h1 > 23 && fix(h1) <= 23) || (h2 > 24 && fix(h2) <= 24)) {
+      const was = times[0][0].trim();
+      h1 = h1 > 23 ? fix(h1) : h1;
+      h2 = h2 > 24 ? fix(h2) : h2;
+      issues.push(`Gelesen „${was}“ – vermutlich ${String(h1).padStart(2, '0')}:${String(m1).padStart(2, '0')}–${String(h2).padStart(2, '0')}:${String(m2).padStart(2, '0')}, bitte prüfen.`);
+    }
     if (h1 > 23 || h2 > 24 || m1 > 59 || m2 > 59) return { day: null, issues: [`Ungültige Uhrzeit gelesen („${raw}“).`] };
     const p = (n: number) => String(n).padStart(2, '0');
     const start = `${p(h1)}:${p(m1)}`;
     const end = `${p(h2 === 24 ? 0 : h2)}:${p(m2)}`;
-    // Reste von Tabellenlinien („OO“, „'“, „|“) zählen nicht als zusätzlicher Text
-    const rest = t.replace(times[0][0], '').replace(/[^A-Za-zÄÖÜäöü0-9]/g, '').replace(/^[oO0Il1]{1,3}$/, '');
-    const issues = rest ? [`Zusätzlicher Text neben der Zeit: „${raw}“.`] : [];
+    // Reste von Tabellenlinien („OO“, „'“, „|“) und die Pausenminuten („30“) zählen nicht als zusätzlicher Text
+    const rest = t
+      .replace(times[0][0], ' ')
+      .replace(/(^|\s)[^A-Za-zÄÖÜäöü\s]*\d{1,3}[^A-Za-zÄÖÜäöü\s]*(?=\s|$)/g, ' ')
+      .replace(/[^A-Za-zÄÖÜäöü0-9]/g, '')
+      .replace(/^[oO0Il1]{1,3}$/, '');
+    if (rest) issues.push(`Zusätzlicher Text neben der Zeit: „${raw}“.`);
     if (start === end) issues.push('Beginn und Ende sind gleich.');
     return { day: { kind: 'work', start, end, label: null, note: rest ? raw : null }, issues };
   }
   const word = t.toLowerCase().replace(/[^a-zäöü0-9]/g, '');
-  if (/^w[o0]+r+t+$/.test(word)) return { day: { kind: 'off', start: null, end: null, label: 'Wo.R.T.', note: null }, issues: [] };
-  // „EZ FT Tg“ = Ersatz-Feiertag → frei (die Stunden darunter, z. B. „08:00“, sind nur eine Gutschrift)
-  const letterCode = t.replace(/\d{1,2}\s*[:.]\s*\d{2}/g, '').toLowerCase().replace(/[^a-z]/g, '');
-  const ez = letterCode.indexOf('ez');
-  if (ez >= 0 && levenshtein(letterCode.slice(ez, ez + 6), 'ezfttg') <= 1) {
-    const rest = letterCode.slice(0, ez) + letterCode.slice(ez + 6);
-    // kurze Rauschreste („nn“) ignorieren, echten Zusatztext prüfen lassen
-    const issues = rest.length > 3 ? [`Zusätzlicher Text neben „EZ FT Tg“: „${raw}“.`] : [];
-    return { day: { kind: 'off', start: null, end: null, label: 'Ersatz-Feiertag', note: null }, issues };
+  const code = findCode(t);
+  if (code) {
+    // kurze Rauschreste („nn“, „te“) ignorieren, echten Zusatztext prüfen lassen
+    const issues = code.rest.length > 3 ? [`Zusätzlicher Text neben „${code.label}“: „${raw}“.`] : [];
+    return { day: { kind: 'off', start: null, end: null, label: code.label, note: null }, issues };
   }
   if (/^frei$/.test(word)) return { day: { kind: 'off', start: null, end: null, label: null, note: null }, issues: [] };
   if (/\d{1,2}[:.]\d{2}/.test(t) && !/[a-z]{2}/i.test(t)) return { day: null, issues: [`Unvollständige Zeit gelesen („${raw}“).`] };
@@ -239,6 +284,9 @@ const isJunk = (w: OcrWord) => w.conf < 60 && /^[oO0'‚`´"“„.,:;_~—–|-
  * Echte Schrift ist ungefähr so hoch wie der Name; Bindestriche sind naturgemäß flach und bleiben erhalten.
  */
 const isLineResidue = (w: OcrWord, textH: number) => h(w) < textH * 0.5 && !/^[-–—~]$/.test(w.text.trim());
+
+/** Fast sicher falsch gelesene Wörter ohne Ziffern (z. B. „RER BEER“ aus grauer Schattierung auf Fotos) */
+const isNoise = (w: OcrWord) => w.conf <= 15 && !/\d/.test(w.text) && !findCode(w.text);
 
 const isNameWord = (w: OcrWord) => /^[A-ZÄÖÜ][A-ZÄÖÜß-]{2,}$/.test(w.text.replace(/[,.]$/, ''));
 
@@ -277,21 +325,31 @@ export function parseSchedule(words: OcrWord[], person: PersonQuery, today = tod
   if (!hits.length) issues.push(`„${person.lastName} ${person.firstName}“ wurde im Dienstplan nicht gefunden.`);
   if (exactHits.length > 1) issues.push(`„${person.lastName} ${person.firstName}“ wurde ${exactHits.length}-mal gefunden – bitte die richtige Zeile wählen.`);
   if (!exactHits.length && hits.length) issues.push('Der Name wurde nur ungefähr erkannt – bitte prüfen, ob es wirklich deine Zeile ist.');
-  if (!cols) issues.push('Die Kopfzeile mit Wochentagen und Datum wurde nicht erkannt – bitte die Woche selbst wählen.');
+  if (!cols) issues.push('Die Kopfzeile mit Wochentagen und Datum wurde nicht erkannt – bitte die Woche selbst wählen. Am zuverlässigsten funktionieren das PDF selbst oder ein Screenshot (Fotos vom Bildschirm sind oft zu unscharf).');
 
   // Zeilen der anderen Mitarbeitenden (Großbuchstaben-Nachnamen links) → Grenzen der eigenen Zeile
   const firstColLeft = cols ? cols[0].center - (cols[1].center - cols[0].center) / 2 : Infinity;
+  // Zeilenanfang: Name oder – im PDF-Format – die Personalnummer direkt darüber (die Zeiten stehen auf ihrer Höhe)
+  const rowTop = (name: OcrWord) => {
+    const nh = h(name);
+    const num = clean.find((w) => /^\d{1,5}$/.test(w.text.trim()) && Math.abs(w.x0 - name.x0) < 2 * nh && w.y1 <= name.y0 + nh * 0.3 && name.y0 - w.y1 < nh * 1.2);
+    return num ? Math.min(num.y0, name.y0) : name.y0;
+  };
   const matches: RowMatch[] = chosen.map((hit) => {
     const nameH = h(hit.w);
     const rowNames = clean
       .filter((w) => isNameWord(w) && Math.abs(w.x0 - hit.w.x0) < 3 * nameH && cx(w) < firstColLeft)
-      .map((w) => w.y0)
+      .map(rowTop)
       .sort((a, b) => a - b);
     const uniqueRows = rowNames.filter((y, i) => i === 0 || y - rowNames[i - 1] > nameH);
     const rowH = median(uniqueRows.slice(1).map((y, i) => y - uniqueRows[i])) || nameH * 5;
+    const myTop = rowTop(hit.w);
     const nextRow = uniqueRows.find((y) => y > hit.w.y1 + nameH * 0.5);
-    const top = hit.w.y0 - nameH * 0.7;
-    const bottom = (nextRow ?? hit.w.y0 + rowH) - nameH * 0.7;
+    const top = myTop - nameH * 0.7;
+    let bottom = (nextRow ?? myTop + rowH) - nameH * 0.7;
+    // PDF-Format mit „Plan“/„Ist“-Unterzeilen: nur die Plan-Zeile lesen (die gestrichelte Linie darunter erzeugt sonst Zeichensalat)
+    const planLabel = clean.find((w) => /^p?[il1]?[aä]n$|^plan$|^pia$/i.test(w.text.trim()) && w.x1 < firstColLeft && cx(w) > hit.next.x1 && cy(w) > top && cy(w) < bottom);
+    if (planLabel) bottom = Math.min(bottom, planLabel.y1 + h(planLabel) * 0.5);
     const rowIssues: string[] = [];
 
     const days: ParsedDay[] = (cols ?? []).map((col, i) => {
@@ -300,8 +358,18 @@ export function parseSchedule(words: OcrWord[], person: PersonQuery, today = tod
       const cell = clean
         .filter((w) => cx(w) > left && cx(w) < right && cy(w) > top && cy(w) < bottom && !/^[|[\]{}_]+$/.test(w.text.trim()) && !isJunk(w) && !isLineResidue(w, nameH))
         .sort((a, b) => (Math.abs(cy(a) - cy(b)) < nameH * 0.6 ? a.x0 - b.x0 : a.y0 - b.y0));
-      const raw = cell.map((w) => w.text).join(' ');
-      const parsed = parseCell(raw);
+      let raw = cell.map((w) => w.text).join(' ');
+      let parsed = parseCell(raw);
+      // Fast sicher falsch gelesene Wörter (z. B. „RER BEER“ aus grauer Schattierung) nur weglassen, wenn das Feld dadurch eindeutig wird
+      if (parsed.issues.length || parsed.day?.kind === 'other') {
+        const kept = cell.filter((w) => !isNoise(w));
+        const alt = kept.length && kept.length < cell.length ? parseCell(kept.map((w) => w.text).join(' ')) : null;
+        if (alt?.day && alt.day.kind !== 'other' && !alt.issues.length) {
+          cell.splice(0, cell.length, ...kept);
+          raw = kept.map((w) => w.text).join(' ');
+          parsed = alt;
+        }
+      }
       let day = parsed.day;
       let dayIssues = [...parsed.issues];
       // komplett unsicher gelesener Text wird nicht als „Sonstiges“ vorgeschlagen
@@ -316,7 +384,7 @@ export function parseSchedule(words: OcrWord[], person: PersonQuery, today = tod
       }
       // Unsichere Wörter melden – ausgenommen Linienreste und das eindeutig erkannte Kürzel „Wo.R.T.“
       const unsure = cell.some((w) => w.conf < LOW_CONF && /[A-Za-z0-9]/.test(w.text) && !/^[oO0Il1'`´.,_~-]{1,3}$/.test(w.text.trim()));
-      if (day && unsure && !(day.kind === 'off' && (day.label === 'Wo.R.T.' || day.label === 'Ersatz-Feiertag'))) dayIssues.push(`Schlecht lesbar („${raw}“) – bitte prüfen.`);
+      if (day && unsure && !(day.kind === 'off' && OFF_LABELS.has(day.label ?? ''))) dayIssues.push(`Schlecht lesbar („${raw}“) – bitte prüfen.`);
       if (col.inferred) dayIssues.push('Spalte ohne erkannte Überschrift.');
       return { date: col.date, day, raw, issues: dayIssues };
     });

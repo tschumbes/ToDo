@@ -180,7 +180,10 @@ async function prepare(src: Blob | HTMLCanvasElement): Promise<HTMLCanvasElement
 
 // ---------- Tesseract ----------
 
-async function recognizeImage(src: Blob | HTMLCanvasElement, progress: Progress): Promise<OcrPass[]> {
+/** Entscheidet nach den ersten beiden Leseversuchen, ob ein dritter (Einzelwort-Suche) nötig ist */
+export type WantMore = (passes: OcrPass[]) => boolean;
+
+async function recognizeImage(src: Blob | HTMLCanvasElement, progress: Progress, wantMore?: WantMore): Promise<OcrPass[]> {
   progress('Bild wird aufbereitet …', 0.05);
   const canvas = await prepare(src);
   if (import.meta.env.VITE_USE_EMULATOR) (window as unknown as { __ocrCanvas: string }).__ocrCanvas = canvas.toDataURL('image/png');
@@ -194,17 +197,16 @@ async function recognizeImage(src: Blob | HTMLCanvasElement, progress: Progress)
     gzip: true,
     workerBlobURL: false,
     logger: (m: { status: string; progress: number }) => {
-      if (m.status === 'recognizing text') progress(phase === 0 ? 'Dienstplan wird gelesen (1/2) …' : 'Zweiter Leseversuch zur Kontrolle (2/2) …', 0.3 + phase * 0.35 + m.progress * 0.35);
+      if (m.status !== 'recognizing text') return;
+      if (phase < 2) progress(phase === 0 ? 'Dienstplan wird gelesen (1/2) …' : 'Zweiter Leseversuch zur Kontrolle (2/2) …', 0.3 + phase * 0.35 + m.progress * 0.35);
+      else progress('Name nicht gefunden – zusätzlicher Leseversuch …', 0.5 + m.progress * 0.5);
     },
   }).catch(() => {
     throw new Error('Die Texterkennung konnte nicht geladen werden. Beim ersten Mal ist eine Internetverbindung nötig.');
   });
   try {
     const passes: OcrPass[] = [];
-    for (const [name, psm] of [
-      ['Block', PSM.SINGLE_BLOCK],
-      ['Spalten', PSM.SINGLE_COLUMN],
-    ] as const) {
+    const run = async (name: string, psm: (typeof PSM)[keyof typeof PSM]) => {
       await worker.setParameters({ tessedit_pageseg_mode: psm, preserve_interword_spaces: '1' });
       const r = await worker.recognize(canvas, {}, { blocks: true });
       const words: OcrWord[] = [];
@@ -213,7 +215,11 @@ async function recognizeImage(src: Blob | HTMLCanvasElement, progress: Progress)
           for (const l of p.lines) for (const wd of l.words) words.push({ text: wd.text, conf: Math.round(wd.confidence), ...wd.bbox });
       passes.push({ name, words });
       phase++;
-    }
+    };
+    await run('Block', PSM.SINGLE_BLOCK);
+    await run('Spalten', PSM.SINGLE_COLUMN);
+    // Bei Fotos überspringt die Zeilenerkennung manchmal einzelne Zeilen – dann Wörter einzeln suchen
+    if (wantMore?.(passes)) await run('Einzelwörter', PSM.SPARSE_TEXT);
     return passes;
   } finally {
     void worker.terminate();
@@ -222,7 +228,7 @@ async function recognizeImage(src: Blob | HTMLCanvasElement, progress: Progress)
 
 // ---------- PDF ----------
 
-async function readPdf(file: File, progress: Progress): Promise<OcrPass[]> {
+async function readPdf(file: File, progress: Progress, wantMore?: WantMore): Promise<OcrPass[]> {
   progress('PDF wird geöffnet …', 0.05);
   const pdfjs = await import('pdfjs-dist');
   const workerUrl = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default;
@@ -264,17 +270,17 @@ async function readPdf(file: File, progress: Progress): Promise<OcrPass[]> {
     canvas.width = Math.round(vp.width);
     canvas.height = Math.round(vp.height);
     await page.render({ canvas, canvasContext: canvas.getContext('2d')!, viewport: vp }).promise;
-    return recognizeImage(canvas, progress);
+    return recognizeImage(canvas, progress, wantMore);
   } finally {
     void task.destroy();
   }
 }
 
-export async function readSchedule(file: File, progress: Progress): Promise<OcrPass[]> {
+export async function readSchedule(file: File, progress: Progress, wantMore?: WantMore): Promise<OcrPass[]> {
   if (!isSupportedFile(file)) throw new Error('Dieses Dateiformat wird nicht unterstützt. Erlaubt sind JPG, PNG und PDF.');
   if (file.size > 25 * 1024 * 1024) throw new Error('Die Datei ist größer als 25 MB.');
   const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
-  const passes = isPdf ? await readPdf(file, progress) : await recognizeImage(file, progress);
+  const passes = isPdf ? await readPdf(file, progress, wantMore) : await recognizeImage(file, progress, wantMore);
   progress('Fertig', 1);
   // nur für automatische Tests gegen die lokalen Emulatoren
   if (import.meta.env.VITE_USE_EMULATOR) (window as unknown as { __ocrPasses: OcrPass[] }).__ocrPasses = passes;

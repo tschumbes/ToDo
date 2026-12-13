@@ -7,7 +7,7 @@ import { cn } from '../../lib/cn';
 import { Button, IconButton, inputClass, ProgressBar, Segmented, Sheet } from '../../ui/primitives';
 import { useToast } from '../../ui/toast';
 import { readSchedule } from './ocr';
-import { mergeResults, parsePerson, parseSchedule, type ParseResult } from './parse';
+import { mergeResults, parsePerson, parseSchedule, type OcrWord, type ParseResult } from './parse';
 import { SHIFT_STYLE } from './ShiftChip';
 import { remindersDoneBy } from './uploadReminder';
 
@@ -92,9 +92,16 @@ function ImportFlow({ source, onClose }: { source: ImportSource; onClose: () => 
     }
     (async () => {
       try {
-        const passes = await readSchedule(source.file, (text, ratio) => setProgress({ text, ratio }));
         const today = todayISO();
-        const parsed = passes.map((p) => parseSchedule(p.words, person, today));
+        const parse = (words: OcrWord[]) => parseSchedule(words, person, today);
+        const passes = await readSchedule(
+          source.file,
+          (text, ratio) => setProgress({ text, ratio }),
+          (ps) => !ps.some((p) => parse(p.words).matches.length > 0),
+        );
+        // die zwei ergiebigsten Leseversuche zusammenführen und gegenseitig prüfen
+        const score = (r: ParseResult) => (r.matches.length ? 10 : 0) + r.columnsFound;
+        const parsed = passes.map((p) => parse(p.words)).sort((a, b) => score(b) - score(a));
         const merged = mergeResults(parsed[0], parsed[1] ?? null);
         setResult(merged);
         if (merged.weekStart) {
@@ -128,6 +135,8 @@ function ImportFlow({ source, onClose }: { source: ImportSource; onClose: () => 
         const before = saved?.days[date];
         if (m.exact && before && pd.day && sameShift(before, pd.day)) return { ...draftFrom(before, [], pd.raw), confirmed: true };
         const issues = [...pd.issues, ...(!m.exact ? ['Name nur ungefähr erkannt.'] : [])];
+        // leeres Feld: „Kein Eintrag“ vorauswählen, ein Tipp auf „Stimmt so“ genügt
+        if (!pd.day && !pd.raw.trim()) return { ...emptyDraft(issues), kind: 'none' };
         return draftFrom(pd.day, issues, pd.raw);
       }),
     );

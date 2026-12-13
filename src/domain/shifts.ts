@@ -74,7 +74,7 @@ export function formatHours(min: number): string {
 
 export function describeShift(d: ShiftDay): string {
   if (d.kind === 'work') return `Arbeit ${d.start}–${d.end}${endsNextDay(d) ? ' (+1)' : ''}`;
-  if (d.kind === 'off') return 'Frei';
+  if (d.kind === 'off') return d.label && d.label !== 'Wo.R.T.' ? `Frei (${d.label})` : 'Frei';
   return d.label || 'Sonstiges';
 }
 

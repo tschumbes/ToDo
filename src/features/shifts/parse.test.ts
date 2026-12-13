@@ -100,7 +100,7 @@ describe('Dienstplan-Erkennung', () => {
     expect(r.columnsFound).toBe(6);
     const fri = r.matches[0].days[4];
     expect(fri.day).toBeNull();
-    expect(fri.issues.join()).toMatch(/Kein Eintrag/);
+    expect(fri.issues.join()).toMatch(/Feld ist leer/);
     expect(r.matches[0].days[2].issues.join()).toMatch(/ohne erkannte Überschrift/);
   });
 
@@ -128,5 +128,70 @@ describe('Dienstplan-Erkennung', () => {
     expect(parseCell('14:30 -').day).toBeNull();
     for (const v of ['EZ FT Tg 08:00', 'EZFTTg', 'EZFTTQ', 'EZ FT Tg', 'EZFTTg 08:00 nn']) expect(parseCell(v).day).toMatchObject({ kind: 'off', label: 'Ersatz-Feiertag' });
     expect(parseCell('Schulung').issues.join()).toMatch(/Unbekannter Eintrag/);
+  });
+});
+
+// Weitere echte Pläne (anonymisiert): PDF-Format „Mitarbeitereinsatzplan“ mit Personalnummer über dem Namen,
+// Plan-/Ist-Unterzeilen und Pausenminuten neben den Zeiten, ein schräges Handyfoto und die Online-Ansicht
+import plaene from './fixtures/plaene-2026.json';
+
+describe('Dienstplan-Erkennung – echte Pläne', () => {
+  const ME2 = parsePerson('MUSTERMANN Max')!;
+  const P = plaene as Record<string, { name: string; words: OcrWord[] }[]>;
+  const read = (key: string) => {
+    const score = (r: ReturnType<typeof parseSchedule>) => (r.matches.length ? 10 : 0) + r.columnsFound;
+    const rs = P[key].map((p) => parseSchedule(p.words, ME2, TODAY)).sort((a, b) => score(b) - score(a));
+    return mergeResults(rs[0], rs[1] ?? null);
+  };
+  const flagged = (r: ReturnType<typeof parseSchedule>) => r.matches[0].days.map((d) => d.issues.length > 0);
+  const A = '14:30-23:00', B = '13:00-21:30', C = '09:00-17:30', D = '06:30-15:00';
+
+  it('PDF-Screenshot KW 49: leeres Feld als „leer“ markiert, Pausenminuten ignoriert', () => {
+    const r = read('kw49pdf');
+    expect(r.weekStart).toBe('2026-11-30');
+    expect(summary(r)).toEqual(['leer', '13:30-22:00', C, C, 'frei', 'frei', A]);
+    expect(flagged(r)).toEqual([true, false, false, false, false, false, false]);
+    expect(r.matches[0].days[0].issues.join()).toMatch(/Feld ist leer/);
+  });
+
+  it('PDF KW 43: ZA (Zeitausgleich) und EZ FT Tg als frei, letzte Zeile ohne Fußtext', () => {
+    const r = read('kw43pdf');
+    expect(summary(r)).toEqual([D, 'frei', 'frei', D, C, 'frei', 'frei']);
+    expect(r.matches[0].days.map((d) => d.day?.label ?? null)).toEqual([null, 'Wo.R.T.', 'Wo.R.T.', null, null, 'Zeitausgleich', 'Ersatz-Feiertag']);
+    expect(flagged(r).some(Boolean)).toBe(false);
+  });
+
+  it('PDF KW 44: U.T. (Urlaub) als frei', () => {
+    const r = read('kw44pdf');
+    expect(summary(r)).toEqual([C, C, B, 'frei', 'frei', 'frei', 'leer']);
+    expect(r.matches[0].days[4].day?.label).toBe('Urlaub');
+    expect(flagged(r)).toEqual([false, false, false, false, false, false, true]);
+  });
+
+  it('schräges Handyfoto KW 41: Name nur im dritten Leseversuch, Werte stimmen', () => {
+    expect(P.kw41foto).toHaveLength(3);
+    const r = read('kw41foto');
+    expect(r.weekStart).toBe('2026-10-05');
+    expect(summary(r)).toEqual(['frei', B, B, 'frei', B, B, B]);
+  });
+
+  it('Online-Ansicht KW 50 (echter Screenshot mit Linienresten): alles ohne Rückfrage', () => {
+    const r = read('kw50online');
+    expect(summary(r)).toEqual([A, A, A, A, 'frei', 'frei', A]);
+    expect(flagged(r).some(Boolean)).toBe(false);
+    expect(r.issues).toEqual([]);
+  });
+
+  it('Kürzel und Pausenminuten in einzelnen Feldern', () => {
+    expect(parseCell('13:00 - 21:30 30').issues).toEqual([]);
+    expect(parseCell('U.T.').day).toMatchObject({ kind: 'off', label: 'Urlaub' });
+    expect(parseCell('ZA').day).toMatchObject({ kind: 'off', label: 'Zeitausgleich' });
+    expect(parseCell('ERZ Tg').day).toMatchObject({ kind: 'off', label: 'Ersatzruhetag' });
+    expect(parseCell('Urlaubsantrag').day?.kind).toBe('other');
+    // „1“ als „4“ gelesen: Vorschlag, aber immer zur Prüfung markiert
+    const fx = parseCell('43:00-21:30');
+    expect(fx.day).toMatchObject({ kind: 'work', start: '13:00', end: '21:30' });
+    expect(fx.issues.join()).toMatch(/vermutlich 13:00/);
+    expect(parseCell('').issues.join()).toMatch(/Feld ist leer/);
   });
 });

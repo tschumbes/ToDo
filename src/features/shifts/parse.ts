@@ -211,9 +211,18 @@ export function parseCell(text: string): { day: ShiftDay | null; issues: string[
   }
   const word = t.toLowerCase().replace(/[^a-zäöü0-9]/g, '');
   if (/^w[o0]+r+t+$/.test(word)) return { day: { kind: 'off', start: null, end: null, label: 'Wo.R.T.', note: null }, issues: [] };
+  // „EZ FT Tg“ = Ersatz-Feiertag → frei (die Stunden darunter, z. B. „08:00“, sind nur eine Gutschrift)
+  const letterCode = t.replace(/\d{1,2}\s*[:.]\s*\d{2}/g, '').toLowerCase().replace(/[^a-z]/g, '');
+  const ez = letterCode.indexOf('ez');
+  if (ez >= 0 && levenshtein(letterCode.slice(ez, ez + 6), 'ezfttg') <= 1) {
+    const rest = letterCode.slice(0, ez) + letterCode.slice(ez + 6);
+    // kurze Rauschreste („nn“) ignorieren, echten Zusatztext prüfen lassen
+    const issues = rest.length > 3 ? [`Zusätzlicher Text neben „EZ FT Tg“: „${raw}“.`] : [];
+    return { day: { kind: 'off', start: null, end: null, label: 'Ersatz-Feiertag', note: null }, issues };
+  }
   if (/^frei$/.test(word)) return { day: { kind: 'off', start: null, end: null, label: null, note: null }, issues: [] };
   if (/\d{1,2}[:.]\d{2}/.test(t) && !/[a-z]{2}/i.test(t)) return { day: null, issues: [`Unvollständige Zeit gelesen („${raw}“).`] };
-  // Unbekanntes Kürzel (z. B. „EZ FT Tg“): als Sonderdienst vorschlagen, aber immer prüfen lassen
+  // Unbekanntes Kürzel (z. B. „Schulung“): als Sonderdienst vorschlagen, aber immer prüfen lassen
   return {
     day: { kind: 'other', start: null, end: null, label: raw.slice(0, 60), note: null },
     issues: [`Unbekannter Eintrag „${raw}“ – bitte festlegen, ob Arbeit, Frei oder Sonstiges.`],
@@ -301,7 +310,7 @@ export function parseSchedule(words: OcrWord[], person: PersonQuery, today = tod
       }
       // Unsichere Wörter melden – ausgenommen Linienreste und das eindeutig erkannte Kürzel „Wo.R.T.“
       const unsure = cell.some((w) => w.conf < LOW_CONF && /[A-Za-z0-9]/.test(w.text) && !/^[oO0Il1'`´.,_~-]{1,3}$/.test(w.text.trim()));
-      if (day && unsure && !(day.kind === 'off' && day.label === 'Wo.R.T.')) dayIssues.push(`Schlecht lesbar („${raw}“) – bitte prüfen.`);
+      if (day && unsure && !(day.kind === 'off' && (day.label === 'Wo.R.T.' || day.label === 'Ersatz-Feiertag'))) dayIssues.push(`Schlecht lesbar („${raw}“) – bitte prüfen.`);
       if (col.inferred) dayIssues.push('Spalte ohne erkannte Überschrift.');
       return { date: col.date, day, raw, issues: dayIssues };
     });

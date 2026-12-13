@@ -29,11 +29,13 @@ describe('Dienstplan-Erkennung', () => {
 
   it('andere Zeilen werden korrekt abgegrenzt (Zeile mit zweizeiligem Sondereintrag)', () => {
     const r = parseSchedule(A, parsePerson('KOCH Petra')!, TODAY);
-    expect(summary(r)).toEqual(['09:30-18:00', 'frei', 'frei', '09:30-18:00', '09:30-18:00', '09:30-18:00', '?EZ FT Tg 08:00']);
-    // unbekanntes Kürzel muss geprüft werden
-    expect(r.matches[0].days[6].issues.join()).toMatch(/Unbekannter Eintrag/);
+    // „EZ FT Tg“ (Ersatz-Feiertag, darunter Stundengutschrift) = frei
+    expect(summary(r)).toEqual(['09:30-18:00', 'frei', 'frei', '09:30-18:00', '09:30-18:00', '09:30-18:00', 'frei']);
+    expect(r.matches[0].days[6].day?.label).toBe('Ersatz-Feiertag');
     const merged = mergeResults(r, parseSchedule(B, parsePerson('KOCH Petra')!, TODAY));
-    expect(merged.matches[0].days[6].issues.length).toBeGreaterThan(0);
+    // im zweiten Leseversuch fehlt das Feld → Wert bleibt, aber zur Kontrolle markiert
+    expect(merged.matches[0].days[6].day).toMatchObject({ kind: 'off', label: 'Ersatz-Feiertag' });
+    expect(merged.matches[0].days[6].issues.join()).toMatch(/Nur in einem von zwei/);
   });
 
   it('beide Leseversuche zusammengeführt → keine Rückfragen bei klarem Plan', () => {
@@ -113,6 +115,7 @@ describe('Dienstplan-Erkennung', () => {
     expect(parseCell('').day).toBeNull();
     expect(parseCell('27:30 - 23:00').day).toBeNull();
     expect(parseCell('14:30 -').day).toBeNull();
-    expect(parseCell('EZ FT Tg 08:00').issues.length).toBe(1);
+    for (const v of ['EZ FT Tg 08:00', 'EZFTTg', 'EZFTTQ', 'EZ FT Tg', 'EZFTTg 08:00 nn']) expect(parseCell(v).day).toMatchObject({ kind: 'off', label: 'Ersatz-Feiertag' });
+    expect(parseCell('Schulung').issues.join()).toMatch(/Unbekannter Eintrag/);
   });
 });

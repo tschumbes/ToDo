@@ -4,6 +4,7 @@
 import { addDays, zonedInstant } from '../../domain/dates';
 import { sortedSubtasks } from '../../domain/tasks';
 import type { Task } from '../../domain/types';
+import { endsNextDay, type ShiftDay } from '../../domain/shifts';
 
 /**
  * Farben nach Wichtigkeit (feste IDs der Google-Kalender-Farbpalette):
@@ -19,7 +20,7 @@ export interface GcalEvent {
   reminders: { useDefault: false; overrides: { method: 'popup'; minutes: number }[] };
   /** Google-Kalender-Farbe (1–11) */
   colorId: string;
-  transparency: 'transparent';
+  transparency: 'transparent' | 'opaque';
   status: 'confirmed';
   source?: { title: string; url: string };
 }
@@ -117,4 +118,44 @@ export function hashOf(value: unknown): string {
 export function desiredHash(t: Task, calendarId: string, appUrl: string): string {
   const ev = taskToEvent(t, appUrl);
   return ev ? hashOf([calendarId, ev]) : `none:${hashOf(calendarId)}`;
+}
+
+// ---------- Dienstplan ----------
+
+/** Dienste: 9 Heidelbeere (blau) · 2 Salbei (grün) · 3 Weintraube (lila) – klar unterscheidbar von Aufgaben */
+export const SHIFT_COLOR = { work: '9', off: '2', other: '3' } as const;
+
+export const shiftEventId = (date: string) => eventIdFor(`shift_${date}`);
+
+export function shiftToEvent(date: string, d: ShiftDay | undefined, tz: string, appUrl: string): GcalEvent | null {
+  if (!d) return null;
+  const description = [d.note, `Aus dem Dienstplan der App „To Do's“: ${appUrl}#/dienstplan`].filter(Boolean).join('\n\n');
+  const base = {
+    description,
+    reminders: { useDefault: false as const, overrides: [] },
+    colorId: SHIFT_COLOR[d.kind],
+    status: 'confirmed' as const,
+    source: { title: "To Do's – Dienstplan", url: `${appUrl}#/dienstplan` },
+  };
+  if (d.kind === 'work' && d.start && d.end) {
+    return {
+      ...base,
+      summary: 'Arbeit',
+      start: { dateTime: `${date}T${d.start}:00`, timeZone: tz },
+      end: { dateTime: `${endsNextDay(d) ? addDays(date, 1) : date}T${d.end}:00`, timeZone: tz },
+      transparency: 'opaque',
+    };
+  }
+  return {
+    ...base,
+    summary: d.kind === 'off' ? (d.label ? `Frei (${d.label})` : 'Frei') : d.label || 'Dienst',
+    start: { date },
+    end: { date: addDays(date, 1) },
+    transparency: 'transparent',
+  };
+}
+
+export function shiftDesiredHash(date: string, d: ShiftDay | undefined, tz: string, calendarId: string, appUrl: string): string | null {
+  const ev = shiftToEvent(date, d, tz, appUrl);
+  return ev ? hashOf([calendarId, ev]) : null;
 }

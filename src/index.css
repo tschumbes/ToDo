@@ -29,6 +29,14 @@
   --prio-medium: #e0a030;
   --prio-low: #8b95ad;
 
+  /* Dienstplan – dezent, klar von Aufgaben unterscheidbar */
+  --shift-work: #3b7dd8;
+  --shift-work-soft: #e8f0fc;
+  --shift-off: #2f9e6e;
+  --shift-off-soft: #e6f5ee;
+  --shift-other: #8a63d2;
+  --shift-other-soft: #f1ebfb;
+
   --cat-violet: #7a5ae0; --cat-violet-soft: #f0ebfd;
   --cat-teal: #13998a; --cat-teal-soft: #e2f5f2;
   --cat-blue: #2f7fe0; --cat-blue-soft: #e5f0fd;
@@ -70,6 +78,13 @@
   --prio-high: #f06a80;
   --prio-medium: #f0b04a;
   --prio-low: #7d86a0;
+
+  --shift-work: #6ea2f0;
+  --shift-work-soft: #18263d;
+  --shift-off: #4cc08b;
+  --shift-off-soft: #15291f;
+  --shift-other: #ad8cf0;
+  --shift-other-soft: #261f3a;
 
   --cat-violet: #a68cf5; --cat-violet-soft: #2a2342;
   --cat-teal: #3cc7b5; --cat-teal-soft: #15302d;

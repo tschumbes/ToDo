@@ -12,6 +12,7 @@ Moderne, offlinefähige To-do-App (PWA) für Android und PC mit Google-Anmeldung
 - **Ein Fingertipp zum Abhaken** – Text wird durchgestrichen, Rückgängig möglich; Erledigte separat und ausblendbar
 - **Unteraufgaben** mit Fortschritt („2 von 4“), einzeln abhakbar
 - **Wiederholungen:** täglich, wöchentlich (bestimmte Wochentage), monatlich, jährlich, individuelle Intervalle; nach Plan oder ab Erledigung; Historie bleibt, keine Duplikate
+- **Dienstplan:** Foto, Screenshot oder PDF hochladen → eigene Zeile wird auf dem Gerät erkannt (Tesseract.js), Vorschau zum Prüfen/Bearbeiten, dann Übernahme in Kalender, Übersicht, Statistik und optional Google Kalender; Donnerstags-Erinnerung
 - **Kalender:** Monat, Woche, Tag – Aufgaben öffnen, bearbeiten, für einen Tag anlegen
 - **Statistik:** erledigt pro Woche/Monat, Erledigungsquote, Kategorien, Serien
 - **Suche** in Titel, Beschreibung, Kategorie und Unteraufgaben, Filter & Sortierung

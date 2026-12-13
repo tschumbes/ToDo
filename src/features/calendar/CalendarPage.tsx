@@ -13,6 +13,9 @@ import { catColor } from '../../ui/icons';
 import { Button, Card, IconButton, Segmented } from '../../ui/primitives';
 import { PRIORITY_COLOR, useEditor } from '../editor/TaskEditor';
 import { TaskItem } from '../tasks/TaskItem';
+import { ShiftChip, SHIFT_STYLE, useShiftsByDate } from '../shifts/ShiftChip';
+import { describeShift, type ShiftDay } from '../../domain/shifts';
+import { Link } from 'react-router-dom';
 
 type View = 'month' | 'week' | 'day';
 
@@ -22,6 +25,7 @@ export function CalendarPage() {
   const [view, setView] = usePref<View>('calendarView', 'month');
   const today = todayISO();
   const [cursor, setCursor] = useState(today);
+  const shifts = useShiftsByDate();
 
   const byDate = useMemo(() => {
     const m = new Map<string, Task[]>();
@@ -82,6 +86,7 @@ export function CalendarPage() {
             cursor={cursor}
             today={today}
             byDate={byDate}
+            shifts={shifts}
             onSelect={setCursor}
             onOpenDay={(d) => {
               setCursor(d);
@@ -89,8 +94,8 @@ export function CalendarPage() {
             }}
           />
         )}
-        {view === 'week' && <WeekView cursor={cursor} today={today} byDate={byDate} onOpenDay={(d) => { setCursor(d); setView('day'); }} />}
-        {view === 'day' && <DayList date={cursor} tasks={byDate.get(cursor) ?? []} onAdd={() => editor.openNew({ dueDate: cursor })} />}
+        {view === 'week' && <WeekView cursor={cursor} today={today} byDate={byDate} shifts={shifts} onOpenDay={(d) => { setCursor(d); setView('day'); }} />}
+        {view === 'day' && <DayList date={cursor} tasks={byDate.get(cursor) ?? []} shift={shifts.get(cursor)} onAdd={() => editor.openNew({ dueDate: cursor })} />}
       </div>
     </div>
   );
@@ -107,12 +112,14 @@ function MonthView({
   cursor,
   today,
   byDate,
+  shifts,
   onSelect,
   onOpenDay,
 }: {
   cursor: string;
   today: string;
   byDate: Map<string, Task[]>;
+  shifts: Map<string, ShiftDay>;
   onSelect: (d: string) => void;
   onOpenDay: (d: string) => void;
 }) {
@@ -143,13 +150,14 @@ function MonthView({
             const inMonth = d.slice(0, 7) === month;
             const isSel = d === cursor;
             const overdue = d < today && open.length > 0;
+            const shift = shifts.get(d);
             return (
               <button
                 key={d}
                 type="button"
                 onClick={() => onSelect(d)}
                 onDoubleClick={() => onOpenDay(d)}
-                aria-label={`${formatDateLong(d)}, ${open.length} offene Aufgaben`}
+                aria-label={`${formatDateLong(d)}, ${shift ? describeShift(shift) + ', ' : ''}${open.length} offene Aufgaben`}
                 aria-pressed={isSel}
                 className={cn(
                   'flex min-h-14 flex-col rounded-xl p-1 text-left transition-colors md:min-h-24 md:p-1.5',
@@ -166,6 +174,9 @@ function MonthView({
                 >
                   {Number(d.slice(8))}
                 </span>
+                {/* Dienst: Handy als farbige Linie, PC als Markierung */}
+                {shift && <span className="mx-auto mt-0.5 h-1 w-6 rounded-full md:hidden" style={{ background: SHIFT_STYLE[shift.kind].color }} />}
+                {shift && <ShiftChip day={shift} size="xs" className="mt-1 hidden md:inline-flex" />}
                 {/* Handy: Punkte */}
                 <span className="mt-1 flex flex-wrap justify-center gap-0.5 md:hidden">
                   {tasks.slice(0, 4).map((t) => (
@@ -205,12 +216,24 @@ function MonthView({
           })}
         </div>
       </Card>
-      <DayList date={cursor} tasks={selected} onAdd={() => editor.openNew({ dueDate: cursor })} compact />
+      <DayList date={cursor} tasks={selected} shift={shifts.get(cursor)} onAdd={() => editor.openNew({ dueDate: cursor })} compact />
     </div>
   );
 }
 
-function WeekView({ cursor, today, byDate, onOpenDay }: { cursor: string; today: string; byDate: Map<string, Task[]>; onOpenDay: (d: string) => void }) {
+function WeekView({
+  cursor,
+  today,
+  byDate,
+  shifts,
+  onOpenDay,
+}: {
+  cursor: string;
+  today: string;
+  byDate: Map<string, Task[]>;
+  shifts: Map<string, ShiftDay>;
+  onOpenDay: (d: string) => void;
+}) {
   const editor = useEditor();
   const monday = startOfWeek(cursor);
   const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
@@ -229,6 +252,7 @@ function WeekView({ cursor, today, byDate, onOpenDay }: { cursor: string; today:
                 <Plus className="size-4" />
               </IconButton>
             </div>
+            {shifts.get(d) && <ShiftChip day={shifts.get(d)!} size="sm" className="mb-2 w-full" />}
             <div className="space-y-1.5">
               {tasks.length === 0 && <p className="text-xs text-faint lg:hidden">Keine Aufgaben</p>}
               {tasks.map((t) => (
@@ -253,9 +277,14 @@ function WeekView({ cursor, today, byDate, onOpenDay }: { cursor: string; today:
   );
 }
 
-function DayList({ date, tasks, onAdd, compact }: { date: string; tasks: Task[]; onAdd: () => void; compact?: boolean }) {
+function DayList({ date, tasks, shift, onAdd, compact }: { date: string; tasks: Task[]; shift?: ShiftDay; onAdd: () => void; compact?: boolean }) {
   return (
     <section>
+      {shift && (
+        <Link to="/dienstplan" className="mb-3 flex items-center gap-2" aria-label={`Dienst: ${describeShift(shift)} – zum Dienstplan`}>
+          <ShiftChip day={shift} className="flex-1" />
+        </Link>
+      )}
       <div className="mb-2 flex items-center justify-between px-1">
         <h3 className="text-sm font-semibold text-muted">{compact ? formatDateLong(date) : `${tasks.filter((t) => t.status === 'open').length} offen`}</h3>
         <Button size="sm" variant="ghost" onClick={onAdd} className="text-accent-text">

@@ -46,8 +46,21 @@ service cloud.firestore {
         && d.order is number;
     }
 
+    // Dienstplan: ein Dokument pro Kalenderwoche (ID z. B. 2026-W51), Tage als Map Datum → Dienst
+    function validShiftWeek(id, d) {
+      return d.keys().hasOnly(['id', 'weekStart', 'days', 'tz', 'createdAt', 'updatedAt', 'gcal'])
+        && d.id == id && id.matches('^[0-9]{4}-W[0-9]{2}$')
+        && d.weekStart is string && d.weekStart.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.days is map && d.days.size() <= 7
+        && optString(d, 'tz', 64)
+        && (!('gcal' in d) || (d.gcal is map && d.gcal.size() <= 14))
+        && d.createdAt is number && d.updatedAt is number;
+    }
+
     function validSettings(d) {
-      return d.keys().hasOnly(['theme', 'defaultReminderTime', 'defaultReminder', 'seeded', 'gcalEnabled', 'gcalCalendarId'])
+      return d.keys().hasOnly(['theme', 'defaultReminderTime', 'defaultReminder', 'seeded', 'gcalEnabled', 'gcalCalendarId', 'shiftPerson', 'shiftGcal'])
+        && optString(d, 'shiftPerson', 100)
+        && (!('shiftGcal' in d) || d.shiftGcal is bool)
         && optString(d, 'gcalCalendarId', 300)
         && (!('gcalEnabled' in d) || d.gcalEnabled is bool)
         && (!('theme' in d) || d.theme in ['system', 'light', 'dark'])
@@ -63,6 +76,10 @@ service cloud.firestore {
       match /categories/{catId} {
         allow read, delete: if isOwner(uid);
         allow create, update: if isOwner(uid) && validCategory(request.resource.data);
+      }
+      match /shifts/{weekId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && validShiftWeek(weekId, request.resource.data);
       }
       match /meta/settings {
         allow read, delete: if isOwner(uid);

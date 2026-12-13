@@ -1,0 +1,118 @@
+import { describe, expect, it } from 'vitest';
+import fixture from './fixtures/plan-beispiel.json';
+import { mergeResults, parseCell, parsePerson, parseSchedule, type OcrWord } from './parse';
+
+// Anonymisierte Erkennungsergebnisse eines echten Dienstplans (zwei Leseversuche)
+const A = fixture.psm6 as OcrWord[];
+const B = fixture.psm4 as OcrWord[];
+const TODAY = '2026-12-13';
+const ME = parsePerson('73 – BERGER Jonas')!;
+const summary = (r: ReturnType<typeof parseSchedule>, i = 0) =>
+  r.matches[i].days.map((d) => (d.day ? (d.day.kind === 'work' ? `${d.day.start}-${d.day.end}` : d.day.kind === 'off' ? 'frei' : `?${d.day.label}`) : 'leer'));
+
+describe('Dienstplan-Erkennung', () => {
+  it('Personenangabe zerlegen', () => {
+    expect(parsePerson('73 – MUSTERMANN Max')).toEqual({ number: '73', lastName: 'MUSTERMANN', firstName: 'Max' });
+    expect(parsePerson('MEIER Laura')).toEqual({ number: null, lastName: 'MEIER', firstName: 'Laura' });
+  });
+
+  it('erkennt Woche, Datum und nur die eigene Zeile', () => {
+    for (const words of [A, B]) {
+      const r = parseSchedule(words, ME, TODAY);
+      expect(r.weekStart).toBe('2026-12-14');
+      expect(r.columnsFound).toBe(7);
+      expect(r.matches).toHaveLength(1);
+      expect(r.matches[0].days.map((d) => d.date)).toEqual(['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20']);
+      expect(summary(r)).toEqual(['14:30-23:00', '14:30-23:00', 'frei', 'frei', '14:30-23:00', '14:30-23:00', '14:30-23:00']);
+    }
+  });
+
+  it('andere Zeilen werden korrekt abgegrenzt (Zeile mit zweizeiligem Sondereintrag)', () => {
+    const r = parseSchedule(A, parsePerson('KOCH Petra')!, TODAY);
+    expect(summary(r)).toEqual(['09:30-18:00', 'frei', 'frei', '09:30-18:00', '09:30-18:00', '09:30-18:00', '?EZ FT Tg 08:00']);
+    // unbekanntes Kürzel muss geprüft werden
+    expect(r.matches[0].days[6].issues.join()).toMatch(/Unbekannter Eintrag/);
+    const merged = mergeResults(r, parseSchedule(B, parsePerson('KOCH Petra')!, TODAY));
+    expect(merged.matches[0].days[6].issues.length).toBeGreaterThan(0);
+  });
+
+  it('beide Leseversuche zusammengeführt → keine Rückfragen bei klarem Plan', () => {
+    const m = mergeResults(parseSchedule(A, ME, TODAY), parseSchedule(B, ME, TODAY));
+    expect(m.matches[0].days.flatMap((d) => d.issues)).toEqual([]);
+    expect(m.issues).toEqual([]);
+  });
+
+  it('Name doppelt vorhanden → Hinweis, mehrere Treffer zur Auswahl', () => {
+    const dup = A.map((w) => (w.text === 'HOFMANN' ? { ...w, text: 'BERGER' } : w.text === 'Paul' ? { ...w, text: 'Jonas' } : w));
+    const r = parseSchedule(dup, ME, TODAY);
+    expect(r.matches).toHaveLength(2);
+    expect(r.issues.join()).toMatch(/2-mal gefunden/);
+  });
+
+  it('ähnlicher Name (z. B. BERGEN statt BERGER) wird nie stillschweigend übernommen', () => {
+    const near = A.map((w) => (w.text === 'BERGER' ? { ...w, text: 'BERGEN' } : w));
+    const r = parseSchedule(near, ME, TODAY);
+    expect(r.matches).toHaveLength(1);
+    expect(r.matches[0].exact).toBe(false);
+    expect(r.issues.join()).toMatch(/nur ungefähr erkannt/);
+  });
+
+  it('andere Personalnummer vor dem Namen → nicht übernommen', () => {
+    const i = A.findIndex((w) => w.text === 'BERGER');
+    const b = A[i];
+    const withNum = [...A.slice(0, i), { text: '74', conf: 95, x0: b.x0 - 80, y0: b.y0, x1: b.x0 - 20, y1: b.y1 }, ...A.slice(i)];
+    expect(parseSchedule(withNum, ME, TODAY).matches).toHaveLength(0);
+    const withRight = [...A.slice(0, i), { text: '73', conf: 95, x0: b.x0 - 80, y0: b.y0, x1: b.x0 - 20, y1: b.y1 }, ...A.slice(i)];
+    expect(parseSchedule(withRight, ME, TODAY).matches[0].text).toBe('73 – BERGER Jonas');
+  });
+
+  it('Person fehlt → Hinweis, keine Zeiten', () => {
+    const r = parseSchedule(A, parsePerson('NIEMAND Max')!, TODAY);
+    expect(r.matches).toHaveLength(0);
+    expect(r.issues.join()).toMatch(/nicht gefunden/);
+  });
+
+  it('Kopfzeile fehlt → Woche muss gewählt werden, nichts wird erfunden', () => {
+    const noHead = A.filter((w) => !/^(Mo|Di|Mi|Do|Fr|Sa|So)$/.test(w.text));
+    const r = parseSchedule(noHead, ME, TODAY);
+    expect(r.weekStart).toBeNull();
+    expect(r.matches[0].days).toEqual([]);
+    expect(r.issues.join()).toMatch(/Kopfzeile/);
+  });
+
+  it('einzelne Spalte unlesbar → wird ergänzt und markiert, Zelle ohne Inhalt bleibt leer', () => {
+    const y = A.find((w) => w.text === 'BERGER')!.y0;
+    const broken = A.filter((w) => !(w.text === 'Mi' || (w.text === '16.12')) && !(w.y0 > y - 30 && w.y0 < y + 40 && w.x0 > 1950 && w.x0 < 2180));
+    const r = parseSchedule(broken, ME, TODAY);
+    expect(r.columnsFound).toBe(6);
+    const fri = r.matches[0].days[4];
+    expect(fri.day).toBeNull();
+    expect(fri.issues.join()).toMatch(/Kein Eintrag/);
+    expect(r.matches[0].days[2].issues.join()).toMatch(/ohne erkannte Überschrift/);
+  });
+
+  it('schlecht lesbare Wörter werden markiert', () => {
+    const low = A.map((w) => (w.text === '23:00' && w.x0 > 2400 && w.y0 > 590 && w.y0 < 640 ? { ...w, conf: 30 } : w));
+    const r = parseSchedule(low, ME, TODAY);
+    expect(r.matches[0].days[6].issues.join()).toMatch(/Schlecht lesbar/);
+  });
+
+  it('Kopfzeile mit zusammengeklebten oder verlesenen Tagen', () => {
+    const glued = A.map((w) => (w.text === 'Mo' ? { ...w, text: 'MOo14.12', x1: w.x1 + 120 } : w)).filter((w) => w.text !== '14.12');
+    const r = parseSchedule(glued, ME, TODAY);
+    expect(r.columnsFound).toBe(7);
+    expect(summary(r)[0]).toBe('14:30-23:00');
+  });
+
+  it('Zellinhalte', () => {
+    expect(parseCell('14:30 - 23:00').day).toMatchObject({ kind: 'work', start: '14:30', end: '23:00' });
+    expect(parseCell('O7:0O-15:30').day).toMatchObject({ kind: 'work', start: '07:00', end: '15:30' });
+    expect(parseCell('22:00 - 06:00').day).toMatchObject({ kind: 'work', start: '22:00', end: '06:00' });
+    expect(parseCell('WOo.R.T.').day).toMatchObject({ kind: 'off', label: 'Wo.R.T.' });
+    expect(parseCell('Wo.RT.').day?.kind).toBe('off');
+    expect(parseCell('').day).toBeNull();
+    expect(parseCell('27:30 - 23:00').day).toBeNull();
+    expect(parseCell('14:30 -').day).toBeNull();
+    expect(parseCell('EZ FT Tg 08:00').issues.length).toBe(1);
+  });
+});

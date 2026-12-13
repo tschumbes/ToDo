@@ -13,6 +13,7 @@ import { useEditor } from '../editor/TaskEditor';
 import { useMissedReminders } from '../reminders/useReminders';
 import { useCompletion } from '../tasks/completion';
 import { TaskItem } from '../tasks/TaskItem';
+import { ShiftChip, useShiftsByDate } from '../shifts/ShiftChip';
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -60,6 +61,9 @@ export function Dashboard() {
   }, [data.tasks, lingering, today]);
 
   const empty = s.openCount === 0 && lingering.size === 0;
+  const shifts = useShiftsByDate();
+  const shiftToday = shifts.get(today);
+  const shiftTomorrow = shifts.get(addDays(today, 1));
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -67,6 +71,25 @@ export function Dashboard() {
       <div className="grid gap-6 px-4 md:px-8 lg:grid-cols-[1fr_320px]">
         {/* Kennzahlen + Fortschritt (am PC rechts) */}
         <div className="space-y-4 lg:order-2">
+          {(shiftToday || shiftTomorrow) && (
+            <button type="button" onClick={() => navigate('/dienstplan')} className="block w-full rounded-2xl border border-line bg-surface p-3 text-left shadow-card hover:bg-surface-2">
+              <p className="mb-1.5 text-[12px] font-semibold tracking-wide text-faint uppercase">Dienst</p>
+              <div className="space-y-1.5 text-[13px]">
+                {shiftToday && (
+                  <p className="flex items-center gap-2">
+                    <span className="w-14 shrink-0 text-muted">Heute</span>
+                    <ShiftChip day={shiftToday} size="sm" />
+                  </p>
+                )}
+                {shiftTomorrow && (
+                  <p className="flex items-center gap-2">
+                    <span className="w-14 shrink-0 text-muted">Morgen</span>
+                    <ShiftChip day={shiftTomorrow} size="sm" />
+                  </p>
+                )}
+              </div>
+            </button>
+          )}
           <div className="grid grid-cols-2 gap-3">
             <Stat icon={<ListTodo className="size-4" />} label="Offen" value={s.openCount} onClick={() => navigate('/aufgaben')} />
             <Stat icon={<Sun className="size-4" />} label="Heute" value={s.todayCount} tone="accent" onClick={() => navigate('/aufgaben?zeit=heute')} />

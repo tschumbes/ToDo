@@ -10,7 +10,9 @@
 | **GitHub Pages** | Auslieferung der App (Hosting) | Kostenlos für öffentliche Repositories | 1 GB Website-Größe · ca. 100 GB Übertragung/Monat (weiches Limit) | Nein | **Keins** (bei privatem Repo wäre Pages kostenpflichtig – deshalb ist `tschumbes/todo` öffentlich; es enthält keine persönlichen Daten) |
 | **GitHub Actions** | Automatisches Bauen & Veröffentlichen | Kostenlos für öffentliche Repositories | keine Minutenbegrenzung für öffentliche Repos | Nein | **Keins** |
 
-**Nicht verwendet** (weil kostenpflichtig oder Blaze-Tarif nötig): Cloud Functions, Cloud Scheduler, Cloud Storage, Firebase Hosting mit eigener Domain-Abrechnung, SMS-Anmeldung, kostenpflichtige Push-Dienste.
+**Dienstplan-Erkennung:** läuft vollständig im Browser (Tesseract.js). Es wird kein Bild an einen Server oder KI-Dienst gesendet und nichts gespeichert außer den bestätigten Zeiten – daher keine Kosten und kein Limit.
+
+**Nicht verwendet** (weil kostenpflichtig oder Blaze-Tarif nötig): kostenpflichtige OCR-/KI-APIs, Cloud Functions, Cloud Scheduler, Cloud Storage, Firebase Hosting mit eigener Domain-Abrechnung, SMS-Anmeldung, kostenpflichtige Push-Dienste.
 
 ### Wie weit reichen die Limits?
 
@@ -32,6 +34,8 @@
 | Recharts | Diagramme | MIT |
 | date-fns / @date-fns/tz | Datum, Zeitzonen, Sommerzeit | MIT |
 | Firebase JS SDK | Anmeldung, Datenbank, Offline-Speicher | Apache-2.0 |
+| Tesseract.js + deutsche Sprachdaten (tessdata „best_int“) | Dienstplan-Texterkennung **direkt auf dem Gerät** – mit der App ausgeliefert, kein externer Dienst | Apache-2.0 |
+| pdf.js (pdfjs-dist) | Dienstplan als PDF lesen | Apache-2.0 |
 | Inter (über @fontsource) | Schrift – mit der App ausgeliefert, keine Anfrage an Google Fonts | OFL-1.1 |
 | Vitest, Playwright, Firebase-Emulator | Tests | MIT / Apache-2.0 |
 

@@ -13,7 +13,8 @@ import { deviceTimeZone } from '../../domain/dates';
 import type { Task } from '../../domain/types';
 import { googleClientId } from '../../firebase-config';
 import { readPref } from '../../lib/prefs';
-import { desiredHash, eventIdFor, taskToEvent } from './mapping';
+import { desiredHash, eventIdFor, shiftDesiredHash, shiftEventId, shiftToEvent, taskToEvent, type GcalEvent } from './mapping';
+import type { ShiftWeek } from '../../domain/shifts';
 
 const SCOPE = 'https://www.googleapis.com/auth/calendar.app.created';
 const API = 'https://www.googleapis.com/calendar/v3';
@@ -131,6 +132,20 @@ async function api(token: string, method: string, path: string, body?: unknown):
   return data;
 }
 
+// ---------- Dienstplan ----------
+
+/** Welche Diensttage müssen in Google Kalender angelegt, geändert oder entfernt werden? */
+function shiftJobs(weeks: ShiftWeek[], include: boolean, cal: string, appUrl: string): { weekId: string; date: string; hash: string | null }[] {
+  const jobs: { weekId: string; date: string; hash: string | null }[] = [];
+  for (const w of weeks) {
+    for (const date of new Set([...Object.keys(w.days), ...Object.keys(w.gcal)])) {
+      const hash = include ? shiftDesiredHash(date, w.days[date], w.tz, cal, appUrl) : null;
+      if ((w.gcal[date] ?? null) !== hash) jobs.push({ weekId: w.id, date, hash });
+    }
+  }
+  return jobs;
+}
+
 // ---------- Provider ----------
 
 export function GcalProvider({ children }: { children: ReactNode }) {
@@ -181,6 +196,8 @@ export function GcalProvider({ children }: { children: ReactNode }) {
       return !(t.gcalHash == null && h.startsWith('none:'));
     });
   }, [data.tasks, enabled, calendarId, appUrl]);
+  const shiftGcal = data.settings.shiftGcal;
+  const pendingShifts = useMemo(() => (enabled && calendarId ? shiftJobs(data.shiftWeeks, shiftGcal, calendarId, appUrl) : []), [data.shiftWeeks, shiftGcal, enabled, calendarId, appUrl]);
   const syncedCount = useMemo(
     () => (calendarId ? data.tasks.filter((t) => t.gcalHash && !t.gcalHash.startsWith('none:') && t.dueDate && !t.deletedAt).length : 0),
     [data.tasks, calendarId],
@@ -206,10 +223,7 @@ export function GcalProvider({ children }: { children: ReactNode }) {
     return cal.id as string;
   }, []);
 
-  const pushTask = useCallback(
-    async (tok: string, cal: string, t: Task) => {
-      const ev = taskToEvent(t, appUrl);
-      const id = eventIdFor(t.id);
+  const upsert = useCallback(async (tok: string, cal: string, id: string, ev: GcalEvent | null) => {
       const base = `/calendars/${encodeURIComponent(cal)}/events`;
       if (!ev) {
         try {
@@ -231,9 +245,14 @@ export function GcalProvider({ children }: { children: ReactNode }) {
           }
         }
       }
+  }, []);
+
+  const pushTask = useCallback(
+    async (tok: string, cal: string, t: Task) => {
+      await upsert(tok, cal, eventIdFor(t.id), taskToEvent(t, appUrl));
       await dataRef.current.setGcalHash(t.id, desiredHash(t, cal, appUrl));
     },
-    [appUrl],
+    [appUrl, upsert],
   );
 
   const run = useCallback(
@@ -253,6 +272,15 @@ export function GcalProvider({ children }: { children: ReactNode }) {
           if (!navigator.onLine) break;
           await pushTask(tok, cal, t);
           await new Promise((r) => setTimeout(r, 120)); // schonend gegenüber Google-Limits
+        }
+        // Dienstplan (eigene Termine je Tag, getrennt von Aufgaben)
+        const d = dataRef.current;
+        for (const job of shiftJobs(d.shiftWeeks, d.settings.shiftGcal, cal, appUrl)) {
+          if (!navigator.onLine) break;
+          const w = d.shiftWeeks.find((x) => x.id === job.weekId)!;
+          await upsert(tok, cal, shiftEventId(job.date), job.hash ? shiftToEvent(job.date, w.days[job.date], w.tz, appUrl) : null);
+          await d.setShiftGcalHash(job.weekId, job.date, job.hash);
+          await new Promise((r) => setTimeout(r, 120));
         }
         setLastSyncAt(Date.now());
       } catch (e) {
@@ -275,16 +303,16 @@ export function GcalProvider({ children }: { children: ReactNode }) {
         setRunning(false);
       }
     },
-    [ensureCalendar, pushTask, appUrl],
+    [ensureCalendar, pushTask, upsert, appUrl],
   );
 
   // Automatisch abgleichen, sobald sich etwas ändert (kurz gebündelt)
   useEffect(() => {
     if (!enabled || !token || !online || !data.ready || busy.current) return;
-    if (calendarId && pendingTasks.length === 0) return;
+    if (calendarId && pendingTasks.length === 0 && pendingShifts.length === 0) return;
     const id = setTimeout(() => void run(token), 1500);
     return () => clearTimeout(id);
-  }, [enabled, token, online, data.ready, calendarId, pendingTasks, run, tick]);
+  }, [enabled, token, online, data.ready, calendarId, pendingTasks, pendingShifts, run, tick]);
 
   // Bei Fehler (z. B. Limit) nach 5 Minuten erneut versuchen
   useEffect(() => {
@@ -336,7 +364,7 @@ export function GcalProvider({ children }: { children: ReactNode }) {
     () => ({
       available,
       state,
-      pending: enabled ? pendingTasks.length : 0,
+      pending: enabled ? pendingTasks.length + pendingShifts.length : 0,
       synced: syncedCount,
       message,
       lastSyncAt,
@@ -344,7 +372,7 @@ export function GcalProvider({ children }: { children: ReactNode }) {
       disconnect,
       syncNow: () => (token ? void run(token) : void connect()),
     }),
-    [available, state, enabled, pendingTasks.length, syncedCount, message, lastSyncAt, connect, disconnect, token, run],
+    [available, state, enabled, pendingTasks.length, pendingShifts.length, syncedCount, message, lastSyncAt, connect, disconnect, token, run],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

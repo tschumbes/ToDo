@@ -7,6 +7,7 @@ import { addDays, addMonths, monthName, startOfMonth, startOfWeek, toISODate, to
 import { isDone, isOpen, isOverdue } from '../../domain/tasks';
 import { CategoryIcon, catColor } from '../../ui/icons';
 import { Card, Segmented } from '../../ui/primitives';
+import { formatHours, summarize, weekId, weekLabel } from '../../domain/shifts';
 
 interface Point {
   label: string;
@@ -15,7 +16,7 @@ interface Point {
 }
 
 export function StatsPage() {
-  const { tasks, categories } = useData();
+  const { tasks, categories, shiftWeeks } = useData();
   const [range, setRange] = useState<'weeks' | 'months'>('weeks');
   const today = todayISO();
 
@@ -84,6 +85,21 @@ export function StatsPage() {
   }, [tasks, categories, today]);
 
   const series = range === 'weeks' ? s.weeks : s.months;
+
+  // Arbeitsstunden laut Dienstplan: letzte 9 Wochen + kommende Woche
+  const work = useMemo(() => {
+    const byId = new Map(shiftWeeks.map((w) => [w.id, w]));
+    const thisMonday = startOfWeek(today);
+    const points = Array.from({ length: 10 }, (_, i) => {
+      const monday = addDays(thisMonday, -7 * (8 - i));
+      const w = byId.get(weekId(monday));
+      const sum = w ? summarize(w) : null;
+      return { label: weekLabel(monday).replace('KW ', ''), full: `${weekLabel(monday)}${i === 8 ? ' (aktuell)' : i === 9 ? ' (kommend)' : ''}`, value: sum ? Math.round((sum.minutes / 60) * 10) / 10 : 0, days: sum?.workDays ?? 0, has: !!w };
+    });
+    const withData = points.slice(0, 9).filter((p) => p.has);
+    const avg = withData.length ? withData.reduce((n, p) => n + p.value, 0) / withData.length : null;
+    return { points, avg, any: points.some((p) => p.has) };
+  }, [shiftWeeks, today]);
   const max = Math.max(1, ...s.byCategory.map((x) => x.open + x.done));
 
   return (
@@ -141,6 +157,37 @@ export function StatsPage() {
             </ResponsiveContainer>
           </div>
         </Card>
+
+        {work.any && (
+          <Card className="p-4 md:p-5">
+            <h2 className="font-semibold">Arbeitsstunden laut Dienstplan</h2>
+            <p className="mb-4 text-sm text-muted">
+              pro Kalenderwoche{work.avg !== null ? ` · Ø ${formatHours(Math.round(work.avg * 60))}` : ''}
+            </p>
+            <div className="h-48" role="img" aria-label={`Balkendiagramm Arbeitsstunden: ${work.points.map((p) => `${p.full}: ${p.has ? p.value + ' Stunden' : 'kein Plan'}`).join(', ')}`}>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={work.points} margin={{ top: 8, right: 4, left: -24, bottom: 0 }} barCategoryGap="28%">
+                  <CartesianGrid vertical={false} stroke="var(--border)" />
+                  <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: 'var(--faint)', fontSize: 11 }} />
+                  <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fill: 'var(--faint)', fontSize: 11 }} width={40} />
+                  <Tooltip
+                    cursor={{ fill: 'var(--surface-2)' }}
+                    content={({ active, payload }) => {
+                      const p = payload?.[0]?.payload as (typeof work.points)[number] | undefined;
+                      return active && p ? (
+                        <div className="rounded-xl border border-line bg-surface px-3 py-2 text-sm shadow-pop">
+                          <p className="text-muted">{p.full}</p>
+                          <p className="font-semibold">{p.has ? `${formatHours(Math.round(p.value * 60))} · ${p.days} Arbeitstage` : 'Kein Dienstplan'}</p>
+                        </div>
+                      ) : null;
+                    }}
+                  />
+                  <Bar dataKey="value" fill="var(--shift-work)" radius={[4, 4, 0, 0]} maxBarSize={28} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </Card>
+        )}
 
         <div className="grid gap-5 md:grid-cols-2">
           <Card className="p-4 md:p-5">

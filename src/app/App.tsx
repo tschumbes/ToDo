@@ -8,6 +8,7 @@ import { Dashboard } from '../features/dashboard/Dashboard';
 import { EditorProvider } from '../features/editor/TaskEditor';
 import { GcalProvider } from '../features/gcal/GcalSync';
 import { SettingsPage } from '../features/settings/SettingsPage';
+import { ShiftsPage } from '../features/shifts/ShiftsPage';
 import { CompletionProvider } from '../features/tasks/completion';
 import { TasksPage } from '../features/tasks/TasksPage';
 import { ToastProvider } from '../ui/toast';
@@ -54,6 +55,7 @@ function Gate() {
                 <Route path="/" element={<Dashboard />} />
                 <Route path="/aufgaben" element={<TasksPage />} />
                 <Route path="/kalender" element={<CalendarPage />} />
+                <Route path="/dienstplan" element={<ShiftsPage />} />
                 <Route path="/statistik" element={<Suspense fallback={null}><StatsPage /></Suspense>} />
                 <Route path="/einstellungen" element={<SettingsPage />} />
                 <Route path="*" element={<Navigate to="/" replace />} />

@@ -59,3 +59,25 @@ describe('Google-Kalender-Termine', () => {
     expect(taskToEvent({ ...createTask({ ...base, priority: 'high' }), status: 'done', completedAt: 1 }, URL)!.colorId).toBe('8');
   });
 });
+
+import { shiftToEvent } from './mapping';
+
+describe('Dienstplan → Google Kalender', () => {
+  const URL2 = 'https://example.org/ToDo/';
+  it('Arbeit als Termin mit Uhrzeit, blau, ohne Benachrichtigung', () => {
+    const ev = shiftToEvent('2026-12-14', { kind: 'work', start: '14:30', end: '23:00', label: null, note: null }, 'Europe/Berlin', URL2)!;
+    expect(ev.summary).toBe('Arbeit');
+    expect(ev.start).toEqual({ dateTime: '2026-12-14T14:30:00', timeZone: 'Europe/Berlin' });
+    expect(ev.end).toEqual({ dateTime: '2026-12-14T23:00:00', timeZone: 'Europe/Berlin' });
+    expect(ev.colorId).toBe('9');
+    expect(ev.reminders.overrides).toEqual([]);
+  });
+  it('Nachtdienst endet am Folgetag', () => {
+    const ev = shiftToEvent('2026-12-14', { kind: 'work', start: '22:00', end: '06:00', label: null, note: null }, 'Europe/Berlin', URL2)!;
+    expect(ev.end.dateTime).toBe('2026-12-15T06:00:00');
+  });
+  it('Frei ganztägig, grün', () => {
+    const ev = shiftToEvent('2026-12-16', { kind: 'off', start: null, end: null, label: 'Wo.R.T.', note: null }, 'Europe/Berlin', URL2)!;
+    expect(ev).toMatchObject({ summary: 'Frei (Wo.R.T.)', start: { date: '2026-12-16' }, end: { date: '2026-12-17' }, colorId: '2', transparency: 'transparent' });
+  });
+});

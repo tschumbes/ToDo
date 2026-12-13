@@ -82,6 +82,14 @@ Kostenlos, kein Blaze-Tarif, keine Kreditkarte.
 So funktioniert es: Übertragen wird nur in eine Richtung (App → Kalender), solange die App geöffnet ist. Der Google-Zugriff gilt jeweils ca. 1 Stunde,
 danach erscheint oben „Fortsetzen“. Änderungen im Kalender selbst werden nicht in die App zurückgeholt.
 
+## 8. Dienstplan
+
+1. **Firestore-Regeln neu veröffentlichen** (neuer Bereich `shifts` für die Dienstpläne): Inhalt von `firestore.rules` in Firebase → Firestore → Regeln einfügen → **Veröffentlichen**.
+2. In der App **Dienstplan** öffnen und einmal eintragen, wie dein Name im Plan steht (z. B. `73 – NACHNAME Vorname`). Das wird nur in deiner Datenbank gespeichert und gilt auf allen Geräten.
+3. Optional: **Donnerstags erinnern** einschalten (Uhrzeit wählbar).
+
+Die Texterkennung lädt beim ersten Hochladen ca. 5 MB (Programm + deutsche Sprachdaten) von der App-Adresse und funktioniert danach auch offline.
+
 ---
 
 ## Fertig – Synchronisierung einrichten

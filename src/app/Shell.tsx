@@ -1,6 +1,7 @@
 import { GcalResumeBanner } from '../features/gcal/GcalSettings';
-import { CalendarDays, ChartColumn, LayoutDashboard, ListTodo, Plus, Settings } from 'lucide-react';
-import { useEffect, type ReactNode } from 'react';
+import { BriefcaseBusiness, CalendarDays, ChartColumn, LayoutDashboard, ListTodo, Plus, Settings } from 'lucide-react';
+import { isUploadReminder } from '../features/shifts/uploadReminder';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useData } from '../data/store';
 import { isOpen } from '../domain/tasks';
@@ -15,6 +16,7 @@ const NAV = [
   { to: '/', label: 'Übersicht', icon: LayoutDashboard },
   { to: '/aufgaben', label: 'Aufgaben', icon: ListTodo },
   { to: '/kalender', label: 'Kalender', icon: CalendarDays },
+  { to: '/dienstplan', label: 'Dienstplan', icon: BriefcaseBusiness },
   { to: '/statistik', label: 'Statistik', icon: ChartColumn },
   { to: '/einstellungen', label: 'Einstellungen', icon: Settings },
 ];
@@ -27,12 +29,20 @@ export function Shell({ children }: { children: ReactNode }) {
   const [params, setParams] = useSearchParams();
   useTheme(data.settings.theme);
   useReminderEngine();
+  const tasksRef = useRef(data.tasksById);
+  tasksRef.current = data.tasksById;
 
   // Aufgabe aus Benachrichtigung/Link öffnen (?task=…)
   useEffect(() => {
     const id = params.get('task');
     if (id && data.ready) {
-      if (data.tasksById.has(id)) editor.openTask(id);
+      const t = data.tasksById.get(id);
+      // Donnerstags-Erinnerung → direkt zum Hochladen
+      if (t && isUploadReminder(t) && t.status === 'open') {
+        navigate('/dienstplan?hochladen=1', { replace: true });
+        return;
+      }
+      if (t) editor.openTask(id);
       params.delete('task');
       setParams(params, { replace: true });
     }
@@ -41,15 +51,19 @@ export function Shell({ children }: { children: ReactNode }) {
       params.delete('neu');
       setParams(params, { replace: true });
     }
-  }, [params, data.ready, data.tasksById, editor, setParams]);
+  }, [params, data.ready, data.tasksById, editor, setParams, navigate]);
 
   useEffect(() => {
     const onMsg = (e: MessageEvent) => {
-      if (e.data?.type === 'open-task' && typeof e.data.taskId === 'string') editor.openTask(e.data.taskId);
+      if (e.data?.type === 'open-task' && typeof e.data.taskId === 'string') {
+        const t = tasksRef.current.get(e.data.taskId);
+        if (t && isUploadReminder(t) && t.status === 'open') navigate('/dienstplan?hochladen=1');
+        else editor.openTask(e.data.taskId);
+      }
     };
     navigator.serviceWorker?.addEventListener('message', onMsg);
     return () => navigator.serviceWorker?.removeEventListener('message', onMsg);
-  }, [editor]);
+  }, [editor, navigate]);
 
   // Tastenkürzel am PC: N = neue Aufgabe, / = Suche
   useEffect(() => {

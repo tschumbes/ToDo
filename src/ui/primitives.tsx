@@ -226,6 +226,7 @@ export function Sheet({
   children,
   footer,
   wide,
+  bare,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
@@ -233,6 +234,8 @@ export function Sheet({
   children: ReactNode;
   footer?: ReactNode;
   wide?: boolean;
+  /** Inhalt kümmert sich selbst um Scrollbereich und Fußzeile */
+  bare?: boolean;
 }) {
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -260,7 +263,7 @@ export function Sheet({
               </IconButton>
             </Dialog.Close>
           </div>
-          <div className="scrollbar-thin flex-1 overflow-y-auto px-5 pb-4">{children}</div>
+          {bare ? children : <div className="scrollbar-thin flex-1 overflow-y-auto px-5 pb-4">{children}</div>}
           {footer && <div className="border-t border-line px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">{footer}</div>}
         </Dialog.Content>
       </Dialog.Portal>

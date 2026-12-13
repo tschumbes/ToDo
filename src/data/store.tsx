@@ -19,7 +19,8 @@ import { completeTask, createTask, newId } from '../domain/tasks';
 import { DEFAULT_SETTINGS, type Category, type Subtask, type Task, type UserSettings } from '../domain/types';
 import { DEFAULT_CATEGORIES } from './defaults';
 import { getDb } from './firebase';
-import { normalizeCategory, normalizeTask } from './normalize';
+import { normalizeCategory, normalizeShiftWeek, normalizeTask } from './normalize';
+import type { ShiftDay, ShiftWeek } from '../domain/shifts';
 
 export type SyncState = 'connecting' | 'synced' | 'syncing' | 'offline' | 'quota' | 'error';
 
@@ -39,6 +40,8 @@ interface DataApi {
   categories: Category[];
   categoriesById: Map<string, Category>;
   settings: UserSettings;
+  /** Dienstpläne, nach Woche aufsteigend */
+  shiftWeeks: ShiftWeek[];
   sync: SyncInfo;
   addTask(partial: Partial<Task> & { title: string }): Task;
   updateTask(id: string, patch: Partial<Task>, subtaskOps?: { set: Subtask[]; remove: string[] }): void;
@@ -58,6 +61,11 @@ interface DataApi {
   markReminderSent(id: string, at: number): void;
   /** Stand des Google-Kalender-Abgleichs vermerken (ändert updatedAt nicht) */
   setGcalHash(id: string, hash: string | null): Promise<void>;
+  /** Dienstplan einer Woche speichern (ersetzt die Tage komplett; Aufgaben bleiben unberührt) */
+  saveShiftWeek(week: { id: string; weekStart: string; days: Record<string, ShiftDay>; tz: string }): void;
+  deleteShiftWeek(id: string): void;
+  /** Google-Kalender-Stand eines Diensttags vermerken (null = Termin entfernt) */
+  setShiftGcalHash(weekId: string, date: string, hash: string | null): Promise<void>;
   /** Erinnerung atomar für dieses Gerät beanspruchen → nur ein Gerät zeigt sie an */
   claimReminder(id: string, reminderAt: number): Promise<boolean>;
 }
@@ -131,6 +139,7 @@ function subscribe(
 export function DataProvider({ uid, children }: { uid: string; children: ReactNode }) {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [shiftWeeks, setShiftWeeks] = useState<ShiftWeek[]>([]);
   const [settings, setSettings] = useState<UserSettings>(DEFAULT_SETTINGS);
   const [ready, setReady] = useState({ tasks: false, categories: false });
   const [meta, setMeta] = useState<Record<string, SnapMeta>>({});
@@ -144,6 +153,7 @@ export function DataProvider({ uid, children }: { uid: string; children: ReactNo
   const base = `users/${uid}`;
   const taskRef = useCallback((id: string) => doc(getDb(), `${base}/tasks/${id}`), [base]);
   const catRef = useCallback((id: string) => doc(getDb(), `${base}/categories/${id}`), [base]);
+  const shiftRef = useCallback((id: string) => doc(getDb(), `${base}/shifts/${id}`), [base]);
   const settingsRef = useMemo(() => doc(getDb(), `${base}/meta/settings`), [base]);
 
   /** Schreibfehler auswerten – Schreibvorgänge werden NICHT abgewartet (offline würden sie hängen) */
@@ -207,6 +217,19 @@ export function DataProvider({ uid, children }: { uid: string; children: ReactNo
       },
       onSnapError,
     );
+    const unsubShifts = subscribe(
+      `${base}/shifts`,
+      (snap) => {
+        setShiftWeeks(
+          snap.docs
+            .map((d) => normalizeShiftWeek(d.id, d.data()))
+            .filter((w): w is ShiftWeek => !!w)
+            .sort((a, b) => a.weekStart.localeCompare(b.weekStart)),
+        );
+        trackMeta('shifts', snap);
+      },
+      onSnapError,
+    );
     const unsubSettings = onSnapshot(
       settingsRef,
       (snap) => {
@@ -219,6 +242,7 @@ export function DataProvider({ uid, children }: { uid: string; children: ReactNo
     return () => {
       unsubTasks();
       unsubCats();
+      unsubShifts();
       unsubSettings();
     };
   }, [base, settingsRef, trackMeta, onSnapError, handleWrite]);
@@ -247,8 +271,10 @@ export function DataProvider({ uid, children }: { uid: string; children: ReactNo
   tasksRef.current = tasksById;
   const categoriesRef = useRef(categories);
   categoriesRef.current = categories;
+  const shiftsRef = useRef(shiftWeeks);
+  shiftsRef.current = shiftWeeks;
 
-  const api = useMemo<Omit<DataApi, 'ready' | 'tasks' | 'tasksById' | 'categories' | 'categoriesById' | 'settings' | 'sync'>>(() => {
+  const api = useMemo<Omit<DataApi, 'ready' | 'tasks' | 'tasksById' | 'categories' | 'categoriesById' | 'settings' | 'shiftWeeks' | 'sync'>>(() => {
     const withReminder = (current: Task, patch: Partial<Task>): Partial<Task> => {
       if (!('dueDate' in patch || 'dueTime' in patch || 'reminder' in patch || 'tz' in patch)) return patch;
       const merged = { ...current, ...patch };
@@ -354,6 +380,36 @@ export function DataProvider({ uid, children }: { uid: string; children: ReactNo
         handleWrite(p);
         return navigator.onLine ? p.catch(() => {}) : Promise.resolve();
       },
+      saveShiftWeek(week) {
+        const existing = shiftsRef.current.find((w) => w.id === week.id);
+        const now = Date.now();
+        // Tage komplett ersetzen (entfernte Tage verschwinden), Google-Abgleichsstand behalten
+        handleWrite(
+          setDoc(shiftRef(week.id), {
+            id: week.id,
+            weekStart: week.weekStart,
+            days: week.days,
+            tz: week.tz,
+            createdAt: existing?.createdAt || now,
+            updatedAt: now,
+            gcal: existing?.gcal ?? {},
+          }),
+        );
+      },
+      deleteShiftWeek(id) {
+        const existing = shiftsRef.current.find((w) => w.id === id);
+        // Noch Termine im Google Kalender → Tage leeren, der Abgleich entfernt die Termine und danach den Eintrag
+        if (existing && Object.keys(existing.gcal).length) handleWrite(updateDoc(shiftRef(id), { days: {}, updatedAt: Date.now() }));
+        else handleWrite(deleteDoc(shiftRef(id)));
+      },
+      setShiftGcalHash(weekId, date, hash) {
+        const w = shiftsRef.current.find((x) => x.id === weekId);
+        let p: Promise<unknown>;
+        if (hash === null && w && Object.keys(w.days).length === 0 && Object.keys(w.gcal).every((k) => k === date)) p = deleteDoc(shiftRef(weekId));
+        else p = updateDoc(shiftRef(weekId), { [`gcal.${date}`]: hash === null ? deleteField() : hash });
+        handleWrite(p);
+        return navigator.onLine ? p.then(() => {}).catch(() => {}) : Promise.resolve();
+      },
       markReminderSent(id, at) {
         handleWrite(updateDoc(taskRef(id), { reminderSentAt: at }));
       },
@@ -386,7 +442,7 @@ export function DataProvider({ uid, children }: { uid: string; children: ReactNo
         }
       },
     };
-  }, [taskRef, catRef, settingsRef, handleWrite]);
+  }, [taskRef, catRef, shiftRef, settingsRef, handleWrite]);
 
   // ---------- Synchronisierungsstatus ----------
   const sync = useMemo<SyncInfo>(() => {
@@ -411,9 +467,10 @@ export function DataProvider({ uid, children }: { uid: string; children: ReactNo
       categories,
       categoriesById,
       settings,
+      shiftWeeks,
       sync,
     }),
-    [api, ready, tasks, tasksById, categories, categoriesById, settings, sync],
+    [api, ready, tasks, tasksById, categories, categoriesById, settings, shiftWeeks, sync],
   );
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;

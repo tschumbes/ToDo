@@ -1,4 +1,5 @@
 import { deviceTimeZone, isValidISODate, isValidTime } from '../domain/dates';
+import type { ShiftDay, ShiftWeek } from '../domain/shifts';
 import { CATEGORY_COLORS, type Category, type CategoryColor, type ReminderRule, type Subtask, type Task } from '../domain/types';
 
 /** Liest Dokumente robust ein – fehlende/fehlerhafte Felder bekommen sichere Standardwerte */
@@ -57,5 +58,40 @@ export function normalizeCategory(id: string, d: Record<string, any>): Category 
     icon: typeof d.icon === 'string' ? d.icon : 'tag',
     order: Number(d.order ?? 0),
     createdAt: Number(d.createdAt ?? 0),
+  };
+}
+
+function normalizeShiftDay(v: any): ShiftDay | null {
+  if (!v || typeof v !== 'object') return null;
+  const kind = v.kind === 'work' || v.kind === 'off' || v.kind === 'other' ? v.kind : null;
+  if (!kind) return null;
+  return {
+    kind,
+    start: kind === 'work' && isValidTime(v.start) ? v.start : null,
+    end: kind === 'work' && isValidTime(v.end) ? v.end : null,
+    label: typeof v.label === 'string' && v.label ? v.label : null,
+    note: typeof v.note === 'string' && v.note ? v.note : null,
+  };
+}
+
+export function normalizeShiftWeek(id: string, d: Record<string, any>): ShiftWeek | null {
+  if (!isValidISODate(d.weekStart)) return null;
+  const days: Record<string, ShiftDay> = {};
+  if (d.days && typeof d.days === 'object') {
+    for (const [date, v] of Object.entries<any>(d.days)) {
+      const day = normalizeShiftDay(v);
+      if (isValidISODate(date) && day) days[date] = day;
+    }
+  }
+  const gcal: Record<string, string> = {};
+  if (d.gcal && typeof d.gcal === 'object') for (const [k, v] of Object.entries<any>(d.gcal)) if (typeof v === 'string') gcal[k] = v;
+  return {
+    id,
+    weekStart: d.weekStart,
+    days,
+    tz: typeof d.tz === 'string' && d.tz ? d.tz : deviceTimeZone(),
+    createdAt: typeof d.createdAt === 'number' ? d.createdAt : 0,
+    updatedAt: typeof d.updatedAt === 'number' ? d.updatedAt : 0,
+    gcal,
   };
 }

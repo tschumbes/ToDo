@@ -85,6 +85,10 @@ export interface UserSettings {
   gcalEnabled: boolean;
   /** ID des von der App angelegten Kalenders „Aufgaben“ */
   gcalCalendarId: string | null;
+  /** Eigener Eintrag im Dienstplan, z. B. „73 – MUSTERMANN Max“ (nur in der eigenen Datenbank gespeichert) */
+  shiftPerson: string;
+  /** Dienste zusätzlich in Google Kalender eintragen */
+  shiftGcal: boolean;
 }
 
 export const DEFAULT_SETTINGS: UserSettings = {
@@ -94,4 +98,6 @@ export const DEFAULT_SETTINGS: UserSettings = {
   seeded: false,
   gcalEnabled: false,
   gcalCalendarId: null,
+  shiftPerson: '',
+  shiftGcal: true,
 };

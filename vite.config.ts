@@ -6,6 +6,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 import { readFileSync } from 'node:fs';
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
+const ocrVersion = JSON.parse(readFileSync(new URL('./node_modules/tesseract.js/package.json', import.meta.url), 'utf8')).version;
 
 // Pfad, unter dem die App auf GitHub Pages liegt: https://tschumbes.github.io/ToDo/
 const base = process.env.BASE_PATH ?? '/ToDo/';
@@ -13,6 +14,7 @@ const base = process.env.BASE_PATH ?? '/ToDo/';
 export default defineConfig({
   base,
   define: {
+    __OCR_VERSION__: JSON.stringify(ocrVersion),
     __APP_VERSION__: JSON.stringify(`${pkg.version} (${new Date().toISOString().slice(0, 10)})`),
   },
   plugins: [
@@ -28,7 +30,7 @@ export default defineConfig({
       injectManifest: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest}'],
         // nur lateinische Schriftschnitte vorab speichern (Deutsch); andere werden bei Bedarf geladen
-        globIgnores: ['**/*cyrillic*', '**/*greek*', '**/*vietnamese*'],
+        globIgnores: ['**/*cyrillic*', '**/*greek*', '**/*vietnamese*', 'ocr/**', '**/pdf.worker*', '**/pdf-*.js'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
       },
       manifest: {

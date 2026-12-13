@@ -1,4 +1,4 @@
-import { AlertTriangle, Check, ChevronLeft, ChevronRight, FileImage, Loader2 } from 'lucide-react';
+import { AlertTriangle, Check, CheckCircle2, ChevronLeft, ChevronRight, FileImage, History, Loader2, Pencil } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useData } from '../../data/store';
 import { addDays, deviceTimeZone, formatDateShort, isoWeekday, isValidTime, startOfWeek, todayISO, weekdayShort } from '../../domain/dates';
@@ -42,6 +42,12 @@ function toDay(d: Draft): ShiftDay | null {
     label: d.label.trim() || null,
     note: d.note.trim() || null,
   };
+}
+
+/** Gleicher Dienst (Art, Zeiten, Bezeichnung) – Notizen und das Kürzel freier Tage zählen nicht als Änderung */
+function sameShift(a: ShiftDay | null | undefined, b: ShiftDay | null | undefined): boolean {
+  if (!a || !b) return !a === !b;
+  return a.kind === b.kind && (a.kind !== 'work' || (a.start === b.start && a.end === b.end)) && (a.kind !== 'other' || (a.label ?? '') === (b.label ?? ''));
 }
 
 const draftValid = (d: Draft) => d.kind === 'none' || (!!d.kind && isDayValid(toDay(d)!));
@@ -113,10 +119,14 @@ function ImportFlow({ source, onClose }: { source: ImportSource; onClose: () => 
       return;
     }
     const dates = weekDates(r.weekStart);
+    // Bereits gespeicherte (von dir bestätigte) Woche: Tage, die genauso gelesen wurden, gelten als geprüft
+    const saved = data.shiftWeeks.find((w) => w.id === weekId(r.weekStart!) && Object.keys(w.days).length > 0);
     setDrafts(
       dates.map((date) => {
         const pd = m.days.find((d) => d.date === date);
         if (!pd) return emptyDraft(['Nicht im Dienstplan enthalten – bitte eintragen oder „Kein Eintrag“ wählen.']);
+        const before = saved?.days[date];
+        if (m.exact && before && pd.day && sameShift(before, pd.day)) return { ...draftFrom(before, [], pd.raw), confirmed: true };
         const issues = [...pd.issues, ...(!m.exact ? ['Name nur ungefähr erkannt.'] : [])];
         return draftFrom(pd.day, issues, pd.raw);
       }),
@@ -128,11 +138,20 @@ function ImportFlow({ source, onClose }: { source: ImportSource; onClose: () => 
   const dates = weekDates(weekStart);
   const open = drafts.filter(needsReview).length;
   const canSave = phase === 'review' && open === 0 && weekConfirmed && drafts.some((d) => d.kind && d.kind !== 'none');
-  const changes = existing ? dates.filter((d, i) => !sameDay(existing.days[d], toDay(drafts[i]) ?? undefined)) : [];
+  // Änderungen am Dienst (für die Übersicht) und überhaupt (inkl. Notizen, entscheidet übers Speichern)
+  const changes = existing ? dates.filter((d, i) => !sameShift(existing.days[d], toDay(drafts[i]))) : [];
+  const dirty = !existing || dates.some((d, i) => !sameDay(existing.days[d], toDay(drafts[i]) ?? undefined));
 
   const update = (i: number, patch: Partial<Draft>) => setDrafts((list) => list.map((d, j) => (j === i ? { ...d, ...patch, confirmed: true } : d)));
 
   const save = () => {
+    if (!dirty) {
+      // nichts zu speichern – trotzdem gilt der Plan dieser Woche als geprüft
+      for (const t of remindersDoneBy(data.tasks, weekStart)) data.completeTask(t.id);
+      toast({ text: `${weekLabel(weekStart)}: bei dir hat sich nichts geändert` });
+      onClose();
+      return;
+    }
     const days: Record<string, ShiftDay> = {};
     drafts.forEach((d, i) => {
       const day = toDay(d);
@@ -141,7 +160,13 @@ function ImportFlow({ source, onClose }: { source: ImportSource; onClose: () => 
     data.saveShiftWeek({ id, weekStart, days, tz: existing?.tz ?? deviceTimeZone() });
     // Donnerstags-Erinnerung für diese Woche ist damit erledigt
     for (const t of remindersDoneBy(data.tasks, weekStart)) data.completeTask(t.id);
-    toast({ text: existing ? `Dienstplan ${weekLabel(weekStart)} aktualisiert` : `Dienstplan ${weekLabel(weekStart)} übernommen` });
+    toast({
+      text: !existing
+        ? `Dienstplan ${weekLabel(weekStart)} übernommen`
+        : changes.length
+          ? `Dienstplan ${weekLabel(weekStart)} aktualisiert – ${changes.length} ${changes.length === 1 ? 'Tag' : 'Tage'} geändert`
+          : `Dienstplan ${weekLabel(weekStart)} gespeichert`,
+    });
     onClose();
   };
 
@@ -255,12 +280,11 @@ function ImportFlow({ source, onClose }: { source: ImportSource; onClose: () => 
         )}
 
         {existing && (
-          <p className="rounded-lg bg-accent-soft px-3 py-2 text-[13px] text-accent-text">
-            Für {weekLabel(weekStart)} ist bereits ein Dienstplan gespeichert.{' '}
-            {changes.length
-              ? `Beim Übernehmen werden ${changes.length} Tag(e) aktualisiert (markiert). Aufgaben bleiben unverändert.`
-              : 'Keine Änderungen gegenüber dem gespeicherten Plan.'}
-          </p>
+          <ChangeSummary
+            week={weekLabel(weekStart)}
+            changes={changes.map((d) => ({ date: d, before: existing.days[d], after: toDay(drafts[dates.indexOf(d)]) }))}
+            open={open}
+          />
         )}
 
         {imageUrl && (
@@ -291,7 +315,8 @@ function ImportFlow({ source, onClose }: { source: ImportSource; onClose: () => 
           {source.type === 'edit' ? 'Abbrechen' : 'Import abbrechen'}
         </Button>
         <Button variant="primary" disabled={!canSave} onClick={save}>
-          <Check className="size-4" /> {source.type === 'edit' ? 'Änderungen speichern' : 'Dienstplan bestätigen und übernehmen'}
+          <Check className="size-4" />{' '}
+          {!dirty ? 'Alles gleich – fertig' : source.type === 'edit' ? 'Änderungen speichern' : existing ? 'Änderungen übernehmen' : 'Dienstplan bestätigen und übernehmen'}
         </Button>
       </div>
     </>
@@ -305,9 +330,65 @@ const KIND_OPTIONS: { value: DraftKind; label: string }[] = [
   { value: 'none', label: 'Kein Eintrag' },
 ];
 
+function ChangeSummary({ week, changes, open }: { week: string; changes: { date: string; before?: ShiftDay; after: ShiftDay | null }[]; open: number }) {
+  const label = (d: ShiftDay | null | undefined) => (d ? describeShift(d) : 'kein Eintrag');
+  if (!changes.length) {
+    return (
+      <div className="flex gap-2 rounded-xl px-3 py-2.5 text-[14px]" style={{ background: 'var(--shift-off-soft)' }}>
+        <CheckCircle2 className="mt-0.5 size-5 shrink-0" style={{ color: 'var(--shift-off)' }} />
+        <div>
+          <p className="font-semibold">Bei dir hat sich nichts geändert.</p>
+          <p className="text-[13px] text-muted">
+            Der Plan für {week} stimmt mit deinem gespeicherten Plan überein{open ? ' – nur noch die markierten Tage bestätigen' : ''}.
+          </p>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="rounded-xl border border-accent bg-accent-soft px-3 py-2.5 text-[14px]">
+      <p className="font-semibold text-accent-text">
+        {changes.length === 1 ? '1 Änderung' : `${changes.length} Änderungen`} gegenüber deinem gespeicherten Plan für {week}:
+      </p>
+      <ul className="mt-1.5 space-y-1">
+        {changes.map((c) => (
+          <li key={c.date} className="text-[13px]">
+            <strong>{formatDateShort(c.date)}:</strong>{' '}
+            <span className="text-muted line-through">{label(c.before)}</span> → <strong>{label(c.after)}</strong>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-1.5 text-[12px] text-muted">Alle anderen Tage sind gleich geblieben. Aufgaben bleiben unverändert.</p>
+    </div>
+  );
+}
+
 function DayEditor({ date, draft, previous, changed, onChange }: { date: string; draft: Draft; previous?: ShiftDay; changed: boolean; onChange: (p: Partial<Draft>) => void }) {
   const review = needsReview(draft);
   const style = draft.kind && draft.kind !== 'none' ? SHIFT_STYLE[draft.kind] : null;
+  const [expanded, setExpanded] = useState(false);
+  const current = toDay(draft);
+  // Klare, unveränderte Tage nur als kurze Zeile zeigen – bearbeiten bleibt mit einem Tipp möglich
+  if (!review && !changed && !expanded) {
+    return (
+      <li
+        className="flex items-center gap-3 rounded-xl border border-line px-3 py-2"
+        style={style ? { boxShadow: `inset 3px 0 0 ${style.color}` } : undefined}
+        aria-label={`${weekdayShort(isoWeekday(date))} ${formatDateShort(date)}`}
+      >
+        <p className="w-24 shrink-0 text-[14px]">
+          <span className="font-semibold">{weekdayShort(isoWeekday(date))}</span> <span className="text-muted">{formatDateShort(date).replace(/^\S+,\s*/, '')}</span>
+        </p>
+        <p className="min-w-0 flex-1 truncate text-[14px]">
+          {current ? describeShift(current) : <span className="text-muted">Kein Eintrag</span>}
+          {current?.note && <span className="text-muted"> · {current.note}</span>}
+        </p>
+        <Button size="sm" variant="ghost" onClick={() => setExpanded(true)} aria-label={`${weekdayShort(isoWeekday(date))} ändern`}>
+          <Pencil className="size-4" /> Ändern
+        </Button>
+      </li>
+    );
+  }
   const timeError = draft.kind === 'work' && ((draft.start && !isValidTime(draft.start)) || (draft.end && !isValidTime(draft.end)));
   return (
     <li
@@ -362,11 +443,18 @@ function DayEditor({ date, draft, previous, changed, onChange }: { date: string;
               <AlertTriangle className="mt-0.5 size-3.5 shrink-0" /> {i}
             </p>
           ))}
-          {draftValid(draft) && (
-            <Button size="sm" onClick={() => onChange({})} className="mt-1">
-              <Check className="size-4" /> Stimmt so
-            </Button>
-          )}
+          <div className="flex flex-wrap gap-2 pt-1">
+            {draftValid(draft) && (
+              <Button size="sm" onClick={() => onChange({})}>
+                <Check className="size-4" /> Stimmt so
+              </Button>
+            )}
+            {previous && !sameShift(previous, current) && (
+              <Button size="sm" onClick={() => onChange({ ...draftFrom(previous), issues: draft.issues, raw: draft.raw })}>
+                <History className="size-4" /> Wie bisher: {describeShift(previous)}
+              </Button>
+            )}
+          </div>
         </div>
       )}
       {!draft.kind && !draft.issues.length && <p className="mt-2 text-[13px] text-warn">Bitte auswählen.</p>}

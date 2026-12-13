@@ -50,7 +50,7 @@ export function taskToEvent(t: Task, appUrl: string): GcalEvent | null {
     t.notes,
     subs.length ? subs.map((s) => `${s.done ? '☑' : '☐'} ${s.title}`).join('\n') : '',
     done ? 'Erledigt ✓' : '',
-    `Bearbeiten in der Aufgaben-App: ${appUrl}#/?task=${encodeURIComponent(t.id)}`,
+    `Bearbeiten in der App „To Do's“: ${appUrl}#/?task=${encodeURIComponent(t.id)}`,
   ]
     .filter(Boolean)
     .join('\n\n');
@@ -94,7 +94,7 @@ export function taskToEvent(t: Task, appUrl: string): GcalEvent | null {
     colorId: t.status === 'done' ? EVENT_COLOR.done : EVENT_COLOR[t.priority],
     transparency: 'transparent',
     status: 'confirmed',
-    source: { title: 'Aufgaben-App', url: appUrl },
+    source: { title: "To Do's", url: appUrl },
   };
 }
 

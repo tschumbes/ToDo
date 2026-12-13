@@ -199,7 +199,7 @@ export function GcalProvider({ children }: { children: ReactNode }) {
     }
     const cal = await api(tok, 'POST', '/calendars', {
       summary: 'Aufgaben',
-      description: `Wird automatisch von der Aufgaben-App gepflegt: ${location.origin + import.meta.env.BASE_URL}`,
+      description: `Wird automatisch von der App „To Do's“ gepflegt: ${location.origin + import.meta.env.BASE_URL}`,
       timeZone: deviceTimeZone(),
     });
     dataRef.current.updateSettings({ gcalCalendarId: cal.id });

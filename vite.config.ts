@@ -33,8 +33,8 @@ export default defineConfig({
       },
       manifest: {
         id: base,
-        name: 'Aufgaben – To-do',
-        short_name: 'Aufgaben',
+        name: "To Do's",
+        short_name: "To Do's",
         description: 'Deine persönlichen Aufgaben – auf Handy und PC, auch offline.',
         lang: 'de',
         start_url: base,

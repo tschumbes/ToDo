@@ -1,4 +1,4 @@
-# Aufgaben – persönliche To-do-App
+# To Do's – persönliche To-do-App
 
 Moderne, offlinefähige To-do-App (PWA) für Android und PC mit Google-Anmeldung und Echtzeit-Synchronisierung –
 **dauerhaft kostenlos** (Firebase Spark + GitHub Pages, keine Kreditkarte, keine Abos).

@@ -10,7 +10,7 @@ export function LoginScreen() {
     <div className="grid min-h-full place-items-center bg-bg px-6 pt-[calc(2.5rem+env(safe-area-inset-top))] pb-10">
       <div className="anim-pop w-full max-w-sm text-center">
         <img src={`${import.meta.env.BASE_URL}icon-192.png`} alt="" className="mx-auto size-20 rounded-[1.4rem] shadow-pop" />
-        <h1 className="mt-6 text-2xl font-semibold tracking-tight">Deine Aufgaben</h1>
+        <h1 className="mt-6 text-2xl font-semibold tracking-tight">To Do's</h1>
         <p className="mt-2 text-[15px] text-muted">Alles an einem Ort – auf Handy und PC, auch offline. Melde dich an, damit deine Aufgaben auf allen Geräten gleich sind.</p>
         <Button
           variant="secondary"

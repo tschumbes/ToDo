@@ -18,11 +18,13 @@ export type Progress = (text: string, ratio: number) => void;
 // Versionsordner → nach einem Update der Texterkennung nie alte und neue Teile gemischt aus dem Zwischenspeicher
 const OCR_BASE = `${import.meta.env.BASE_URL}ocr/${__OCR_VERSION__}/`;
 
-export const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'application/pdf'];
-export const ACCEPT_ATTR = '.jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf';
+export const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+export const ACCEPT_ATTR = '.jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf';
+/** Öffnet auf dem Handy direkt die Galerie bzw. Fotoauswahl statt des Dateimanagers */
+export const GALLERY_ACCEPT = 'image/*';
 
 export function isSupportedFile(f: File): boolean {
-  return ACCEPTED_TYPES.includes(f.type) || /\.(jpe?g|png|pdf)$/i.test(f.name);
+  return ACCEPTED_TYPES.includes(f.type) || /\.(jpe?g|png|webp|pdf)$/i.test(f.name);
 }
 
 // ---------- Bildaufbereitung ----------
@@ -277,7 +279,7 @@ async function readPdf(file: File, progress: Progress, wantMore?: WantMore): Pro
 }
 
 export async function readSchedule(file: File, progress: Progress, wantMore?: WantMore): Promise<OcrPass[]> {
-  if (!isSupportedFile(file)) throw new Error('Dieses Dateiformat wird nicht unterstützt. Erlaubt sind JPG, PNG und PDF.');
+  if (!isSupportedFile(file)) throw new Error('Dieses Dateiformat wird nicht unterstützt. Erlaubt sind JPG, PNG, WebP und PDF.');
   if (file.size > 25 * 1024 * 1024) throw new Error('Die Datei ist größer als 25 MB.');
   const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
   const passes = isPdf ? await readPdf(file, progress, wantMore) : await recognizeImage(file, progress, wantMore);

@@ -1,4 +1,4 @@
-import { Bell, CalendarDays, ChevronLeft, ChevronRight, Pencil, Plus, Trash, Upload, UserRound } from 'lucide-react';
+import { Bell, CalendarDays, ChevronLeft, ChevronRight, FileText, Images, Pencil, Plus, Trash, Upload, UserRound } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { PageHeader } from '../../app/Shell';
@@ -10,7 +10,7 @@ import { Button, Card, ConfirmDialog, IconButton, inputClass, Toggle } from '../
 import { useToast } from '../../ui/toast';
 import { useGcal } from '../gcal/GcalSync';
 import { ImportSheet, type ImportSource } from './ImportSheet';
-import { ACCEPT_ATTR, isSupportedFile } from './ocr';
+import { ACCEPT_ATTR, GALLERY_ACCEPT, isSupportedFile } from './ocr';
 import { parsePerson } from './parse';
 import { ShiftChip } from './ShiftChip';
 import { openUploadReminder, uploadReminderTask } from './uploadReminder';
@@ -26,6 +26,7 @@ export function ShiftsPage() {
   const [params, setParams] = useSearchParams();
   const [highlight, setHighlight] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const galleryRef = useRef<HTMLInputElement>(null);
 
   // aus der Donnerstags-Erinnerung geöffnet → Hochladen hervorheben
   useEffect(() => {
@@ -42,10 +43,11 @@ export function ShiftsPage() {
   const hasPerson = !!parsePerson(data.settings.shiftPerson);
 
   const pick = () => fileRef.current?.click();
+  const pickImage = () => galleryRef.current?.click();
   const onFile = (f: File | undefined) => {
     if (!f) return;
     if (!isSupportedFile(f)) {
-      toast({ text: 'Bitte ein Bild (JPG, PNG) oder PDF wählen.' });
+      toast({ text: 'Dieses Format kann nicht gelesen werden – bitte ein Foto/Screenshot (JPG, PNG) oder PDF wählen.' });
       return;
     }
     setHighlight(false);
@@ -79,13 +81,29 @@ export function ShiftsPage() {
           e.target.value = '';
         }}
       />
+      <input
+        ref={galleryRef}
+        type="file"
+        accept={GALLERY_ACCEPT}
+        className="hidden"
+        aria-label="Dienstplan-Bild aus der Galerie wählen"
+        onChange={(e) => {
+          onFile(e.target.files?.[0]);
+          e.target.value = '';
+        }}
+      />
       <div className="space-y-5 px-4 md:px-8">
         {!hasPerson && <PersonSetup />}
 
-        <Button variant="primary" onClick={pick} disabled={!hasPerson} className={cn('w-full md:hidden', highlight && 'ring-4 ring-accent/30')}>
-          <Upload className="size-4" /> Dienstplan hochladen
-        </Button>
-        <p className="-mt-3 text-center text-[12px] text-faint md:hidden">Foto, Screenshot oder PDF</p>
+        <div className={cn('grid grid-cols-[1fr_auto] gap-2 rounded-2xl md:hidden', highlight && 'ring-4 ring-accent/30')}>
+          <Button variant="primary" onClick={pickImage} disabled={!hasPerson}>
+            <Images className="size-4" /> Aus Galerie wählen
+          </Button>
+          <Button onClick={pick} disabled={!hasPerson}>
+            <FileText className="size-4" /> PDF / Datei
+          </Button>
+        </div>
+        <p className="-mt-3 text-center text-[12px] text-faint md:hidden">Foto oder Screenshot vom Dienstplan – oder das PDF</p>
         {highlight && <p className="text-center text-[13px] text-accent-text">Lade jetzt den Dienstplan für die kommende Woche hoch.</p>}
 
         {/* Aktuelle & kommende Woche */}
@@ -146,7 +164,10 @@ export function ShiftsPage() {
             <div className="mt-4 rounded-xl border border-dashed border-line px-4 py-6 text-center">
               <p className="text-sm text-muted">Für diese Woche ist noch kein Dienstplan gespeichert.</p>
               <div className="mt-3 flex flex-wrap justify-center gap-2">
-                <Button size="sm" onClick={pick} disabled={!hasPerson}>
+                <Button size="sm" onClick={pickImage} disabled={!hasPerson} className="md:hidden">
+                  <Images className="size-4" /> Aus Galerie
+                </Button>
+                <Button size="sm" onClick={pick} disabled={!hasPerson} className="max-md:hidden">
                   <Upload className="size-4" /> Hochladen
                 </Button>
                 <Button size="sm" variant="ghost" onClick={() => setSource({ type: 'manual', weekStart: cursor })}>

@@ -57,6 +57,16 @@ service cloud.firestore {
         && d.createdAt is number && d.updatedAt is number;
     }
 
+    // Notizen: freier Text ohne Datum
+    function validNote(id, d) {
+      return d.keys().hasOnly(['id', 'title', 'body', 'pinned', 'createdAt', 'updatedAt'])
+        && d.id == id
+        && d.title is string && d.title.size() <= 200
+        && d.body is string && d.body.size() <= 20000
+        && d.pinned is bool
+        && d.createdAt is number && d.updatedAt is number;
+    }
+
     function validSettings(d) {
       return d.keys().hasOnly(['theme', 'defaultReminderTime', 'defaultReminder', 'seeded', 'gcalEnabled', 'gcalCalendarId', 'shiftPerson', 'shiftGcal'])
         && optString(d, 'shiftPerson', 100)
@@ -80,6 +90,10 @@ service cloud.firestore {
       match /shifts/{weekId} {
         allow read, delete: if isOwner(uid);
         allow create, update: if isOwner(uid) && validShiftWeek(weekId, request.resource.data);
+      }
+      match /notes/{noteId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && validNote(noteId, request.resource.data);
       }
       match /meta/settings {
         allow read, delete: if isOwner(uid);

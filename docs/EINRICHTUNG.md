@@ -92,6 +92,12 @@ danach erscheint oben „Fortsetzen“. Änderungen im Kalender selbst werden ni
 
 Die Texterkennung lädt beim ersten Hochladen ca. 5 MB (Programm + deutsche Sprachdaten) von der App-Adresse und funktioniert danach auch offline.
 
+## 9. Notizen
+
+**Firestore-Regeln neu veröffentlichen** (neuer Bereich `notes`): Inhalt von `firestore.rules` in Firebase → Firestore → Regeln einfügen → **Veröffentlichen**. Bis dahin zeigt die Notizen-Seite einen Hinweis, der Rest der App läuft normal weiter.
+
+Notizen haben kein Datum, erscheinen nicht im Kalender und werden nicht an Google übertragen.
+
 ---
 
 ## Fertig – Synchronisierung einrichten

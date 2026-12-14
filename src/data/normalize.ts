@@ -1,4 +1,5 @@
 import { deviceTimeZone, isValidISODate, isValidTime } from '../domain/dates';
+import { NOTE_BODY_MAX, NOTE_TITLE_MAX, type Note } from '../domain/notes';
 import type { ShiftDay, ShiftWeek } from '../domain/shifts';
 import { CATEGORY_COLORS, type Category, type CategoryColor, type ReminderRule, type Subtask, type Task } from '../domain/types';
 
@@ -93,5 +94,16 @@ export function normalizeShiftWeek(id: string, d: Record<string, any>): ShiftWee
     createdAt: typeof d.createdAt === 'number' ? d.createdAt : 0,
     updatedAt: typeof d.updatedAt === 'number' ? d.updatedAt : 0,
     gcal,
+  };
+}
+
+export function normalizeNote(id: string, d: Record<string, any>): Note {
+  return {
+    id,
+    title: typeof d.title === 'string' ? d.title.slice(0, NOTE_TITLE_MAX) : '',
+    body: typeof d.body === 'string' ? d.body.slice(0, NOTE_BODY_MAX) : '',
+    pinned: d.pinned === true,
+    createdAt: typeof d.createdAt === 'number' ? d.createdAt : 0,
+    updatedAt: typeof d.updatedAt === 'number' ? d.updatedAt : 0,
   };
 }

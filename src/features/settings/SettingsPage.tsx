@@ -1,5 +1,6 @@
-import { Bell, Cloud, Download, LogOut, Monitor, Moon, Palette, Pencil, Plus, RotateCcw, Sun, Tag, Trash } from 'lucide-react';
+import { Bell, ChartColumn, ChevronRight, Cloud, Download, LogOut, Monitor, Moon, Palette, Pencil, Plus, RotateCcw, Sun, Tag, Trash } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { PageHeader } from '../../app/Shell';
 import { syncLabel, SyncBadge } from '../../app/SyncBadge';
 import { useAuth } from '../../data/auth';
@@ -19,6 +20,14 @@ export function SettingsPage() {
     <div className="mx-auto max-w-3xl">
       <PageHeader title="Einstellungen" />
       <div className="space-y-5 px-4 md:px-8">
+        {/* Auf dem Handy ist die Statistik nicht in der unteren Leiste → hier erreichbar */}
+        <Link to="/statistik" className="flex items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3.5 shadow-card md:hidden">
+          <span className="grid size-9 place-items-center rounded-xl bg-accent-soft text-accent-text">
+            <ChartColumn className="size-5" />
+          </span>
+          <span className="flex-1 font-medium">Statistik</span>
+          <ChevronRight className="size-5 text-faint" />
+        </Link>
         <AccountSection />
         <SyncSection />
         <AppearanceSection />

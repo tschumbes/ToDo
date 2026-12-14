@@ -1,5 +1,5 @@
 import { GcalResumeBanner } from '../features/gcal/GcalSettings';
-import { BriefcaseBusiness, CalendarDays, ChartColumn, LayoutDashboard, ListTodo, Plus, Settings } from 'lucide-react';
+import { BriefcaseBusiness, CalendarDays, ChartColumn, LayoutDashboard, ListTodo, NotebookPen, Plus, Settings } from 'lucide-react';
 import { isUploadReminder } from '../features/shifts/uploadReminder';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
@@ -17,6 +17,7 @@ const NAV = [
   { to: '/aufgaben', label: 'Aufgaben', icon: ListTodo },
   { to: '/kalender', label: 'Kalender', icon: CalendarDays },
   { to: '/dienstplan', label: 'Dienstplan', icon: BriefcaseBusiness },
+  { to: '/notizen', label: 'Notizen', icon: NotebookPen },
   { to: '/statistik', label: 'Statistik', icon: ChartColumn },
   { to: '/einstellungen', label: 'Einstellungen', icon: Settings },
 ];
@@ -155,8 +156,12 @@ export function Shell({ children }: { children: ReactNode }) {
       {/* Plus-Button (Handy) – rechts unten, gut mit dem Daumen erreichbar */}
       <button
         type="button"
-        aria-label="Neue Aufgabe"
-        onClick={() => editor.openNew(location.pathname === '/aufgaben' && params.get('kategorie') ? { categoryId: params.get('kategorie') } : {})}
+        aria-label={location.pathname === '/notizen' ? 'Neue Notiz' : 'Neue Aufgabe'}
+        onClick={() =>
+          location.pathname === '/notizen'
+            ? navigate('/notizen?notiz=neu')
+            : editor.openNew(location.pathname === '/aufgaben' && params.get('kategorie') ? { categoryId: params.get('kategorie') } : {})
+        }
         className="fixed right-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-30 grid size-14 place-items-center rounded-2xl bg-accent text-white shadow-pop transition active:scale-95 md:hidden"
       >
         <Plus className="size-7" />
@@ -165,7 +170,8 @@ export function Shell({ children }: { children: ReactNode }) {
       {/* Untere Navigationsleiste (Handy) */}
       <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/90 backdrop-blur-lg md:hidden">
         <div className="mx-auto flex h-16 max-w-lg items-stretch">
-          {NAV.map(({ to, label, icon: Icon }) => (
+          {/* Statistik steht auf dem Handy unter „Mehr“, damit die Leiste nicht zu eng wird */}
+          {NAV.filter((n) => n.to !== '/statistik').map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
               to={to}

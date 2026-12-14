@@ -19,7 +19,8 @@ import { completeTask, createTask, newId } from '../domain/tasks';
 import { DEFAULT_SETTINGS, type Category, type Subtask, type Task, type UserSettings } from '../domain/types';
 import { DEFAULT_CATEGORIES } from './defaults';
 import { getDb } from './firebase';
-import { normalizeCategory, normalizeShiftWeek, normalizeTask } from './normalize';
+import { normalizeCategory, normalizeNote, normalizeShiftWeek, normalizeTask } from './normalize';
+import { sortNotes, type Note } from '../domain/notes';
 import type { ShiftDay, ShiftWeek } from '../domain/shifts';
 
 export type SyncState = 'connecting' | 'synced' | 'syncing' | 'offline' | 'quota' | 'error';
@@ -42,6 +43,10 @@ interface DataApi {
   settings: UserSettings;
   /** Dienstpläne, nach Woche aufsteigend */
   shiftWeeks: ShiftWeek[];
+  /** Notizen: angeheftete zuerst, dann zuletzt geänderte */
+  notes: Note[];
+  /** true, solange die Firestore-Regeln den Notizen-Bereich noch nicht erlauben */
+  notesDenied: boolean;
   sync: SyncInfo;
   addTask(partial: Partial<Task> & { title: string }): Task;
   updateTask(id: string, patch: Partial<Task>, subtaskOps?: { set: Subtask[]; remove: string[] }): void;
@@ -64,6 +69,12 @@ interface DataApi {
   /** Dienstplan einer Woche speichern (ersetzt die Tage komplett; Aufgaben bleiben unberührt) */
   saveShiftWeek(week: { id: string; weekStart: string; days: Record<string, ShiftDay>; tz: string }): void;
   deleteShiftWeek(id: string): void;
+  /** Legt eine Notiz an und gibt ihre ID zurück */
+  createNote(init?: Partial<Pick<Note, 'title' | 'body' | 'pinned'>>): string;
+  updateNote(id: string, patch: Partial<Pick<Note, 'title' | 'body' | 'pinned'>>): void;
+  deleteNote(id: string): void;
+  /** Gelöschte Notiz unverändert wiederherstellen (Rückgängig) */
+  restoreNote(note: Note): void;
   /** Google-Kalender-Stand eines Diensttags vermerken (null = Termin entfernt) */
   setShiftGcalHash(weekId: string, date: string, hash: string | null): Promise<void>;
   /** Erinnerung atomar für dieses Gerät beanspruchen → nur ein Gerät zeigt sie an */
@@ -140,6 +151,8 @@ export function DataProvider({ uid, children }: { uid: string; children: ReactNo
   const [tasks, setTasks] = useState<Task[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [shiftWeeks, setShiftWeeks] = useState<ShiftWeek[]>([]);
+  const [notes, setNotes] = useState<Note[]>([]);
+  const [notesDenied, setNotesDenied] = useState(false);
   const [settings, setSettings] = useState<UserSettings>(DEFAULT_SETTINGS);
   const [ready, setReady] = useState({ tasks: false, categories: false });
   const [meta, setMeta] = useState<Record<string, SnapMeta>>({});
@@ -154,6 +167,7 @@ export function DataProvider({ uid, children }: { uid: string; children: ReactNo
   const taskRef = useCallback((id: string) => doc(getDb(), `${base}/tasks/${id}`), [base]);
   const catRef = useCallback((id: string) => doc(getDb(), `${base}/categories/${id}`), [base]);
   const shiftRef = useCallback((id: string) => doc(getDb(), `${base}/shifts/${id}`), [base]);
+  const noteRef = useCallback((id: string) => doc(getDb(), `${base}/notes/${id}`), [base]);
   const settingsRef = useMemo(() => doc(getDb(), `${base}/meta/settings`), [base]);
 
   /** Schreibfehler auswerten – Schreibvorgänge werden NICHT abgewartet (offline würden sie hängen) */
@@ -230,6 +244,19 @@ export function DataProvider({ uid, children }: { uid: string; children: ReactNo
       },
       onSnapError,
     );
+    const unsubNotes = subscribe(
+      `${base}/notes`,
+      (snap) => {
+        setNotes(sortNotes(snap.docs.map((d) => normalizeNote(d.id, d.data()))));
+        setNotesDenied(false);
+        trackMeta('notes', snap);
+      },
+      (err) => {
+        // Firestore-Regeln noch ohne Notizen-Bereich → nur die Notizen sperren, nicht die ganze App als gestört melden
+        if (err.code === 'permission-denied') setNotesDenied(true);
+        else onSnapError(err);
+      },
+    );
     const unsubSettings = onSnapshot(
       settingsRef,
       (snap) => {
@@ -243,6 +270,7 @@ export function DataProvider({ uid, children }: { uid: string; children: ReactNo
       unsubTasks();
       unsubCats();
       unsubShifts();
+      unsubNotes();
       unsubSettings();
     };
   }, [base, settingsRef, trackMeta, onSnapError, handleWrite]);
@@ -274,7 +302,7 @@ export function DataProvider({ uid, children }: { uid: string; children: ReactNo
   const shiftsRef = useRef(shiftWeeks);
   shiftsRef.current = shiftWeeks;
 
-  const api = useMemo<Omit<DataApi, 'ready' | 'tasks' | 'tasksById' | 'categories' | 'categoriesById' | 'settings' | 'shiftWeeks' | 'sync'>>(() => {
+  const api = useMemo<Omit<DataApi, 'ready' | 'tasks' | 'tasksById' | 'categories' | 'categoriesById' | 'settings' | 'shiftWeeks' | 'notes' | 'notesDenied' | 'sync'>>(() => {
     const withReminder = (current: Task, patch: Partial<Task>): Partial<Task> => {
       if (!('dueDate' in patch || 'dueTime' in patch || 'reminder' in patch || 'tz' in patch)) return patch;
       const merged = { ...current, ...patch };
@@ -402,6 +430,23 @@ export function DataProvider({ uid, children }: { uid: string; children: ReactNo
         if (existing && Object.keys(existing.gcal).length) handleWrite(updateDoc(shiftRef(id), { days: {}, updatedAt: Date.now() }));
         else handleWrite(deleteDoc(shiftRef(id)));
       },
+      createNote(init = {}) {
+        const id = newId();
+        const now = Date.now();
+        handleWrite(setDoc(noteRef(id), { id, title: init.title ?? '', body: init.body ?? '', pinned: !!init.pinned, createdAt: now, updatedAt: now }));
+        return id;
+      },
+      updateNote(id, patch) {
+        // Anheften ändert nichts am Inhalt → „zuletzt geändert“ bleibt
+        const content = 'title' in patch || 'body' in patch;
+        handleWrite(updateDoc(noteRef(id), content ? { ...patch, updatedAt: Date.now() } : patch));
+      },
+      deleteNote(id) {
+        handleWrite(deleteDoc(noteRef(id)));
+      },
+      restoreNote(note) {
+        handleWrite(setDoc(noteRef(note.id), { ...note }));
+      },
       setShiftGcalHash(weekId, date, hash) {
         const w = shiftsRef.current.find((x) => x.id === weekId);
         let p: Promise<unknown>;
@@ -442,7 +487,7 @@ export function DataProvider({ uid, children }: { uid: string; children: ReactNo
         }
       },
     };
-  }, [taskRef, catRef, shiftRef, settingsRef, handleWrite]);
+  }, [taskRef, catRef, shiftRef, noteRef, settingsRef, handleWrite]);
 
   // ---------- Synchronisierungsstatus ----------
   const sync = useMemo<SyncInfo>(() => {
@@ -468,9 +513,11 @@ export function DataProvider({ uid, children }: { uid: string; children: ReactNo
       categoriesById,
       settings,
       shiftWeeks,
+      notes,
+      notesDenied,
       sync,
     }),
-    [api, ready, tasks, tasksById, categories, categoriesById, settings, shiftWeeks, sync],
+    [api, ready, tasks, tasksById, categories, categoriesById, settings, shiftWeeks, notes, notesDenied, sync],
   );
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;

@@ -88,6 +88,8 @@ danach erscheint oben „Fortsetzen“. Änderungen im Kalender selbst werden ni
 2. In der App **Dienstplan** öffnen und einmal eintragen, wie dein Name im Plan steht (z. B. `73 – NACHNAME Vorname`). Das wird nur in deiner Datenbank gespeichert und gilt auf allen Geräten.
 3. Optional: **Donnerstags erinnern** einschalten (Uhrzeit wählbar).
 
+**Hochladen:** In der App „Aus Galerie wählen“ (Foto/Screenshot) oder „PDF / Datei“. Auf Android geht es auch direkt aus der Galerie oder dem PDF-Reader: **Teilen → To Do's** – das funktioniert, sobald die App auf dem Startbildschirm installiert ist (nach einem Update evtl. einmal neu installieren bzw. Chrome neu starten, damit Android das Teilen-Ziel kennt).
+
 Die Texterkennung lädt beim ersten Hochladen ca. 5 MB (Programm + deutsche Sprachdaten) von der App-Adresse und funktioniert danach auch offline.
 
 ---

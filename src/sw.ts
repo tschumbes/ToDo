@@ -16,6 +16,34 @@ registerRoute(
   new CacheFirst({ cacheName: 'dienstplan-ocr' }),
 );
 
+// Über „Teilen“ geschickter Dienstplan (Web Share Target): Datei kurz zwischenspeichern und den Import öffnen.
+// Die Datei verlässt dabei das Gerät nicht.
+const SHARE_CACHE = 'dienstplan-geteilt';
+self.addEventListener('fetch', (event) => {
+  const url = new URL(event.request.url);
+  if (event.request.method !== 'POST' || url.pathname !== new URL('teilen', self.registration.scope).pathname) return;
+  event.respondWith(
+    (async () => {
+      const scope = self.registration.scope;
+      try {
+        const form = await event.request.formData();
+        const file = form.getAll('plan').find((f): f is File => f instanceof File);
+        if (file) {
+          const cache = await caches.open(SHARE_CACHE);
+          await cache.put(
+            `${scope}__geteilt`,
+            new Response(file, { headers: { 'content-type': file.type || 'application/octet-stream', 'x-file-name': encodeURIComponent(file.name || 'dienstplan') } }),
+          );
+          return Response.redirect(`${scope}#/dienstplan?geteilt=1`, 303);
+        }
+      } catch {
+        // fällt unten auf den Hinweis zurück
+      }
+      return Response.redirect(`${scope}#/dienstplan?geteilt=fehler`, 303);
+    })(),
+  );
+});
+
 // Update erst nach Bestätigung durch den Benutzer aktivieren (keine Unterbrechung laufender Eingaben)
 self.addEventListener('message', (event) => {
   if (event.data?.type === 'SKIP_WAITING') void self.skipWaiting();

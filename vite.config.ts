@@ -51,6 +51,13 @@ export default defineConfig({
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
           { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
+        // Android: Dienstplan aus der Galerie/einer App über „Teilen“ direkt an die App schicken
+        share_target: {
+          action: `${base}teilen`,
+          method: 'POST',
+          enctype: 'multipart/form-data',
+          params: { files: [{ name: 'plan', accept: ['image/*', 'application/pdf', '.jpg', '.jpeg', '.png', '.webp', '.pdf'] }] },
+        },
         shortcuts: [
           { name: 'Neue Aufgabe', short_name: 'Neu', url: `${base}#/aufgaben?neu=1` },
           { name: 'Kalender', url: `${base}#/kalender` },

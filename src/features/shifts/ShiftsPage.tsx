@@ -42,6 +42,29 @@ export function ShiftsPage() {
   const week = byId.get(weekId(cursor));
   const hasPerson = !!parsePerson(data.settings.shiftPerson);
 
+  // über „Teilen“ aus der Galerie geschickt (siehe sw.ts): Datei abholen und Import starten, sobald Name & Daten bereit sind
+  const [shared, setShared] = useState<File | null>(null);
+  useEffect(() => {
+    const flag = params.get('geteilt');
+    if (!flag) return;
+    params.delete('geteilt');
+    setParams(params, { replace: true });
+    if (flag !== '1') {
+      toast({ text: 'Die geteilte Datei konnte nicht übernommen werden – bitte über „Aus Galerie wählen“ hochladen.' });
+      return;
+    }
+    void takeSharedFile().then((f) => {
+      if (f) setShared(f);
+      else toast({ text: 'Keine geteilte Datei gefunden – bitte über „Aus Galerie wählen“ hochladen.' });
+    });
+  }, [params, setParams, toast]);
+  useEffect(() => {
+    if (!shared || !hasPerson || !data.ready) return;
+    onFile(shared);
+    setShared(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shared, hasPerson, data.ready]);
+
   const pick = () => fileRef.current?.click();
   const pickImage = () => galleryRef.current?.click();
   const onFile = (f: File | undefined) => {
@@ -94,6 +117,7 @@ export function ShiftsPage() {
       />
       <div className="space-y-5 px-4 md:px-8">
         {!hasPerson && <PersonSetup />}
+        {shared && !hasPerson && <p className="rounded-lg bg-accent-soft px-3 py-2 text-[13px] text-accent-text">Dein geteilter Dienstplan ist da – trag oben einmal deinen Namen ein, dann geht es automatisch weiter.</p>}
 
         <div className={cn('grid grid-cols-[1fr_auto] gap-2 rounded-2xl md:hidden', highlight && 'ring-4 ring-accent/30')}>
           <Button variant="primary" onClick={pickImage} disabled={!hasPerson}>
@@ -390,4 +414,19 @@ function ShiftSettings() {
       </p>
     </Card>
   );
+}
+
+/** Holt die über „Teilen“ empfangene Datei aus dem Zwischenspeicher des Service Workers (und löscht sie dort) */
+async function takeSharedFile(): Promise<File | null> {
+  if (!('caches' in window)) return null;
+  const cache = await caches.open('dienstplan-geteilt');
+  const keys = await cache.keys();
+  const key = keys.find((k) => k.url.endsWith('/__geteilt'));
+  if (!key) return null;
+  const res = await cache.match(key);
+  await cache.delete(key);
+  if (!res) return null;
+  const blob = await res.blob();
+  const name = decodeURIComponent(res.headers.get('x-file-name') ?? 'dienstplan');
+  return new File([blob], name, { type: res.headers.get('content-type') ?? blob.type });
 }
